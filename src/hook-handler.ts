@@ -93,7 +93,21 @@ async function main(): Promise<void> {
     const durationMs =
       inferredEvent === 'Stop' && convId ? getSessionDurationMs(convId, paths.sessionTimesPath) : undefined;
 
-    const detection = classifyHookEvent(inferredEvent, parsed, { durationMs });
+    let transcriptSize: number | undefined;
+    if (
+      inferredEvent === 'Stop' &&
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      typeof (parsed as Record<string, unknown>).transcriptPath === 'string'
+    ) {
+      try {
+        transcriptSize = fs.statSync((parsed as Record<string, unknown>).transcriptPath as string).size;
+      } catch {
+        transcriptSize = undefined;
+      }
+    }
+
+    const detection = classifyHookEvent(inferredEvent, parsed, { durationMs, transcriptSize });
     if (detection.action === 'ignore') {
       process.stdout.write(`${JSON.stringify(hookSuccessResponse(inferredEvent))}\n`);
       return;
