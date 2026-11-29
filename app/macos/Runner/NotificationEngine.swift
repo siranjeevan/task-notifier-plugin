@@ -43,7 +43,34 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   private override init() {
     super.init()
     center.delegate = self
+    registerNotificationCategories()
     refreshAuthorizationStatus()
+  }
+
+  private func registerNotificationCategories() {
+    let openIde = UNNotificationAction(
+      identifier: "OPEN_ANTIGRAVITY",
+      title: "Open Antigravity",
+      options: [.foreground]
+    )
+    let openDashboard = UNNotificationAction(
+      identifier: "OPEN_DASHBOARD",
+      title: "View History",
+      options: [.foreground]
+    )
+    let completionCategory = UNNotificationCategory(
+      identifier: "ANTIGRAVITY_COMPLETION",
+      actions: [openIde, openDashboard],
+      intentIdentifiers: [],
+      options: []
+    )
+    let actionCategory = UNNotificationCategory(
+      identifier: "ANTIGRAVITY_ACTION_REQUIRED",
+      actions: [openIde, openDashboard],
+      intentIdentifiers: [],
+      options: []
+    )
+    center.setNotificationCategories([completionCategory, actionCategory])
   }
 
   func refreshAuthorizationStatus(completion: ((UNAuthorizationStatus) -> Void)? = nil) {
@@ -202,10 +229,9 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       deliveryError: nil
     )
 
-    let soundName =
-      (event.eventType == "agent.input_required" || event.eventType == "agent.approval_required")
-      ? prefs.actionRequiredSound
-      : prefs.completionSound
+    let isActionRequired =
+      event.eventType == "agent.input_required" || event.eventType == "agent.approval_required"
+    let soundName = isActionRequired ? prefs.actionRequiredSound : prefs.completionSound
 
     deliverNativeNotification(
       identifier: event.eventId,
@@ -213,6 +239,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       subtitle: formatted.subtitle,
       body: formatted.body,
       soundName: soundName,
+      categoryIdentifier: isActionRequired ? "ANTIGRAVITY_ACTION_REQUIRED" : "ANTIGRAVITY_COMPLETION",
+      timeSensitive: isActionRequired,
       isHistoryBacked: true
     )
 
@@ -222,11 +250,11 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   func sendTestNotification(kind: String, completion: @escaping (Bool, String?) -> Void) {
     let prefs = PreferencesStore.shared.load()
     let isAction = kind == "action_required"
-    let title = isAction ? "Antigravity — Action Required (Test)" : "Antigravity — Task Completed (Test)"
-    let subtitle = "Antigravity Task Notifier"
+    let title = isAction ? "Action Required" : "Task Completed"
+    let subtitle = isAction ? "Antigravity • Waiting for your input" : "Antigravity • Test Alert"
     let body = isAction
-      ? "Test alert: This is how input-required notifications appear."
-      : "Test alert: Your agent has finished the current task at \(timeFormatter.string(from: Date()))."
+      ? "Preview: This is how input-required notifications appear."
+      : "Agent finished cleanly at \(timeFormatter.string(from: Date()))."
     let soundName = isAction ? prefs.actionRequiredSound : prefs.completionSound
 
     deliverNativeNotification(
@@ -235,6 +263,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       subtitle: subtitle,
       body: body,
       soundName: soundName,
+      categoryIdentifier: isAction ? "ANTIGRAVITY_ACTION_REQUIRED" : "ANTIGRAVITY_COMPLETION",
+      timeSensitive: isAction,
       isHistoryBacked: false,
       completion: completion
     )
@@ -246,6 +276,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     subtitle: String,
     body: String,
     soundName: String,
+    categoryIdentifier: String,
+    timeSensitive: Bool,
     isHistoryBacked: Bool,
     completion: ((Bool, String?) -> Void)? = nil
   ) {
@@ -273,7 +305,11 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
         content.subtitle = subtitle
         content.body = body
         content.sound = self.resolveSound(named: soundName)
+        content.categoryIdentifier = categoryIdentifier
         content.threadIdentifier = "com.antigravity.notifier"
+        if #available(macOS 12.0, *) {
+          content.interruptionLevel = timeSensitive ? .timeSensitive : .active
+        }
 
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         self.center.add(request) { error in
@@ -351,40 +387,42 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
 
     switch event.eventType {
     case "task.completed":
-      let title = "Antigravity — Task Completed"
+      let title = "Task Completed"
       let body: String
       if let preview = preview, !preview.isEmpty {
-        body = "Finished \"\(preview)\" at \(localTime)."
+        body = "“\(preview)” • \(localTime)"
       } else {
-        body = "Your agent has finished the current task at \(localTime)."
+        body = "Agent finished in \(event.workspaceName) at \(localTime)."
       }
       return (title, subtitle, body)
 
     case "task.failed":
-      let title = "Antigravity — Task Stopped"
+      let title = "Task Stopped"
       let reason = event.terminationReason ?? event.subtype
-      let body = "Agent stopped (\(reason)) at \(localTime)."
+      let body = "Stopped (\(reason)) in \(event.workspaceName) at \(localTime)."
       return (title, subtitle, body)
 
     case "agent.input_required":
-      let title = "Antigravity — Action Required"
+      let title = "Action Required"
+      let sub = "\(event.workspaceName) • Waiting for input"
       let body: String
       if let preview = preview, !preview.isEmpty {
-        body = "Agent needs your input: \"\(preview)\""
+        body = "“\(preview)”"
       } else {
         body = "Your agent is waiting for your input to continue."
       }
-      return (title, event.workspaceName, body)
+      return (title, sub, body)
 
     case "agent.approval_required":
-      let title = "Antigravity — Approval Required"
+      let title = "Approval Required"
+      let sub = "\(event.workspaceName) • Permission needed"
       let body: String
       if let preview = preview, !preview.isEmpty {
-        body = "Agent requested permission: \"\(preview)\""
+        body = "“\(preview)”"
       } else {
         body = "Your agent is waiting for your approval."
       }
-      return (title, event.workspaceName, body)
+      return (title, sub, body)
 
     default:
       return ("Antigravity Task Notifier", event.workspaceName, "Lifecycle update at \(localTime).")
@@ -423,7 +461,23 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     DispatchQueue.main.async { [weak self] in
-      self?.onOpenDashboardRequested?()
+      if response.actionIdentifier == "OPEN_ANTIGRAVITY" {
+        let runningIde = NSWorkspace.shared.runningApplications.first { app in
+          let name = app.localizedName ?? ""
+          return name.localizedCaseInsensitiveContains("Antigravity IDE")
+            || (name.localizedCaseInsensitiveContains("Antigravity") && !name.localizedCaseInsensitiveContains("Notifier"))
+        }
+        if let ide = runningIde {
+          ide.activate(options: [.activateIgnoringOtherApps])
+        } else {
+          let ideURL = URL(fileURLWithPath: "/Applications/Antigravity IDE.app")
+          if FileManager.default.fileExists(atPath: ideURL.path) {
+            NSWorkspace.shared.openApplication(at: ideURL, configuration: NSWorkspace.OpenConfiguration())
+          }
+        }
+      } else {
+        self?.onOpenDashboardRequested?()
+      }
     }
     completionHandler()
   }
