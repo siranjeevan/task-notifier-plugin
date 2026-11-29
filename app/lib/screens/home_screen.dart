@@ -183,6 +183,14 @@ class HomeScreen extends StatelessWidget {
                     onChanged: login.supported ? controller.setLaunchAtLogin : null,
                   ),
                   _ToggleRow(
+                    title: 'Start silently in menu bar',
+                    subtitle: 'Stay hidden in the menu bar at launch/login; open via menu bar icon when needed.',
+                    value: prefs.startInBackground,
+                    onChanged: (v) => controller.updatePreferences(
+                      prefs.copyWith(startInBackground: v),
+                    ),
+                  ),
+                  _ToggleRow(
                     title: 'Run in menu bar when closed',
                     subtitle: 'Keep listening in the background after closing this window.',
                     value: prefs.backgroundMonitoringEnabled,

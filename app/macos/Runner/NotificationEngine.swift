@@ -57,7 +57,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     )
     let openDashboard = UNNotificationAction(
       identifier: "OPEN_DASHBOARD",
-      title: "View History",
+      title: "Open Settings",
       options: [.foreground]
     )
     let completionCategory = UNNotificationCategory(

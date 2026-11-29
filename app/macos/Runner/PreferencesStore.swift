@@ -5,6 +5,7 @@ struct NotifierPreferences {
   var startMonitoringAutomatically: Bool
   var showMenuBarIcon: Bool
   var backgroundMonitoringEnabled: Bool
+  var startInBackground: Bool
   var completionNotificationsEnabled: Bool
   var completionSound: String
   var notificationPreviewEnabled: Bool
@@ -18,6 +19,7 @@ struct NotifierPreferences {
       "startMonitoringAutomatically": startMonitoringAutomatically,
       "showMenuBarIcon": showMenuBarIcon,
       "backgroundMonitoringEnabled": backgroundMonitoringEnabled,
+      "startInBackground": startInBackground,
       "completionNotificationsEnabled": completionNotificationsEnabled,
       "completionSound": completionSound,
       "notificationPreviewEnabled": notificationPreviewEnabled,
@@ -38,6 +40,7 @@ final class PreferencesStore {
     static let startMonitoringAutomatically = "notifier.startMonitoringAutomatically"
     static let showMenuBarIcon = "notifier.showMenuBarIcon"
     static let backgroundMonitoringEnabled = "notifier.backgroundMonitoringEnabled"
+    static let startInBackground = "notifier.startInBackground"
     static let completionNotificationsEnabled = "notifier.completionNotificationsEnabled"
     static let completionSound = "notifier.completionSound"
     static let notificationPreviewEnabled = "notifier.notificationPreviewEnabled"
@@ -52,6 +55,7 @@ final class PreferencesStore {
       Keys.startMonitoringAutomatically: true,
       Keys.showMenuBarIcon: true,
       Keys.backgroundMonitoringEnabled: true,
+      Keys.startInBackground: true,
       Keys.completionNotificationsEnabled: true,
       Keys.completionSound: "Glass",
       Keys.notificationPreviewEnabled: true,
@@ -67,6 +71,7 @@ final class PreferencesStore {
       startMonitoringAutomatically: defaults.bool(forKey: Keys.startMonitoringAutomatically),
       showMenuBarIcon: defaults.bool(forKey: Keys.showMenuBarIcon),
       backgroundMonitoringEnabled: defaults.bool(forKey: Keys.backgroundMonitoringEnabled),
+      startInBackground: defaults.bool(forKey: Keys.startInBackground),
       completionNotificationsEnabled: defaults.bool(forKey: Keys.completionNotificationsEnabled),
       completionSound: defaults.string(forKey: Keys.completionSound) ?? "Glass",
       notificationPreviewEnabled: defaults.bool(forKey: Keys.notificationPreviewEnabled),
@@ -84,6 +89,9 @@ final class PreferencesStore {
     if let v = dict["showMenuBarIcon"] as? Bool { defaults.set(v, forKey: Keys.showMenuBarIcon) }
     if let v = dict["backgroundMonitoringEnabled"] as? Bool {
       defaults.set(v, forKey: Keys.backgroundMonitoringEnabled)
+    }
+    if let v = dict["startInBackground"] as? Bool {
+      defaults.set(v, forKey: Keys.startInBackground)
     }
     if let v = dict["completionNotificationsEnabled"] as? Bool {
       defaults.set(v, forKey: Keys.completionNotificationsEnabled)

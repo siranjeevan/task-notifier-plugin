@@ -4,6 +4,7 @@ class NotifierPreferences {
     required this.startMonitoringAutomatically,
     required this.showMenuBarIcon,
     required this.backgroundMonitoringEnabled,
+    required this.startInBackground,
     required this.completionNotificationsEnabled,
     required this.completionSound,
     required this.notificationPreviewEnabled,
@@ -16,6 +17,7 @@ class NotifierPreferences {
   final bool startMonitoringAutomatically;
   final bool showMenuBarIcon;
   final bool backgroundMonitoringEnabled;
+  final bool startInBackground;
   final bool completionNotificationsEnabled;
   final String completionSound;
   final bool notificationPreviewEnabled;
@@ -28,6 +30,7 @@ class NotifierPreferences {
     startMonitoringAutomatically: true,
     showMenuBarIcon: true,
     backgroundMonitoringEnabled: true,
+    startInBackground: true,
     completionNotificationsEnabled: true,
     completionSound: 'Glass',
     notificationPreviewEnabled: true,
@@ -80,6 +83,7 @@ class NotifierPreferences {
       startMonitoringAutomatically: (map['startMonitoringAutomatically'] as bool?) ?? true,
       showMenuBarIcon: (map['showMenuBarIcon'] as bool?) ?? true,
       backgroundMonitoringEnabled: (map['backgroundMonitoringEnabled'] as bool?) ?? true,
+      startInBackground: (map['startInBackground'] as bool?) ?? true,
       completionNotificationsEnabled: (map['completionNotificationsEnabled'] as bool?) ?? true,
       completionSound: (map['completionSound'] as String?) ?? 'Glass',
       notificationPreviewEnabled: (map['notificationPreviewEnabled'] as bool?) ?? true,
@@ -94,6 +98,7 @@ class NotifierPreferences {
         'startMonitoringAutomatically': startMonitoringAutomatically,
         'showMenuBarIcon': showMenuBarIcon,
         'backgroundMonitoringEnabled': backgroundMonitoringEnabled,
+        'startInBackground': startInBackground,
         'completionNotificationsEnabled': completionNotificationsEnabled,
         'completionSound': completionSound,
         'notificationPreviewEnabled': notificationPreviewEnabled,
@@ -107,6 +112,7 @@ class NotifierPreferences {
     bool? startMonitoringAutomatically,
     bool? showMenuBarIcon,
     bool? backgroundMonitoringEnabled,
+    bool? startInBackground,
     bool? completionNotificationsEnabled,
     String? completionSound,
     bool? notificationPreviewEnabled,
@@ -119,6 +125,7 @@ class NotifierPreferences {
       startMonitoringAutomatically: startMonitoringAutomatically ?? this.startMonitoringAutomatically,
       showMenuBarIcon: showMenuBarIcon ?? this.showMenuBarIcon,
       backgroundMonitoringEnabled: backgroundMonitoringEnabled ?? this.backgroundMonitoringEnabled,
+      startInBackground: startInBackground ?? this.startInBackground,
       completionNotificationsEnabled: completionNotificationsEnabled ?? this.completionNotificationsEnabled,
       completionSound: completionSound ?? this.completionSound,
       notificationPreviewEnabled: notificationPreviewEnabled ?? this.notificationPreviewEnabled,

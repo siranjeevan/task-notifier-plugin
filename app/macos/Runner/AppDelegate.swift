@@ -52,6 +52,11 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     NotificationEngine.shared.refreshAuthorizationStatus()
     purgeLegacyHistoryFiles()
 
+    if initialPrefs.startInBackground && initialPrefs.showMenuBarIcon {
+      mainFlutterWindow?.orderOut(nil)
+      NSApp.setActivationPolicy(.accessory)
+    }
+
     DiagnosticLogger.shared.log(.info, source: "app", message: "Antigravity Task Notifier started")
   }
 
@@ -113,6 +118,7 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
   }
 
   func showDashboardWindow() {
+    NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
     if let window = mainFlutterWindow {
       window.makeKeyAndOrderFront(nil)

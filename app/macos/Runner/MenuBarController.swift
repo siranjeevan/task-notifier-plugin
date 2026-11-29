@@ -85,9 +85,16 @@ final class MenuBarController: NSObject {
 
     menu.addItem(.separator())
 
-    let openItem = NSMenuItem(title: "Open Settings", action: #selector(handleOpenDashboard), keyEquivalent: "o")
+    let openItem = NSMenuItem(title: "Open Settings & Sounds…", action: #selector(handleOpenDashboard), keyEquivalent: "o")
     openItem.target = self
     menu.addItem(openItem)
+
+    if NotificationEngine.shared.authorizationStatus == .denied
+      || NotificationEngine.shared.authorizationStatus == .notDetermined {
+      let permItem = NSMenuItem(title: "⚠ Enable macOS Notifications…", action: #selector(handleOpenDashboard), keyEquivalent: "")
+      permItem.target = self
+      menu.addItem(permItem)
+    }
 
     if prefs.monitoringEnabled {
       let pauseItem = NSMenuItem(title: "Pause Monitoring", action: #selector(handlePauseMonitoring), keyEquivalent: "p")

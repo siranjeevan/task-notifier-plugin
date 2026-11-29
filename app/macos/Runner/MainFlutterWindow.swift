@@ -12,6 +12,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.title = "Antigravity Task Notifier"
     self.titlebarAppearsTransparent = true
     self.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.059, blue: 0.078, alpha: 1.0)
+    self.isReleasedWhenClosed = false
     self.delegate = self
 
     RegisterGeneratedPlugins(registry: flutterViewController)
@@ -20,14 +21,23 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     super.awakeFromNib()
+
+    let prefs = PreferencesStore.shared.load()
+    if prefs.startInBackground && prefs.showMenuBarIcon {
+      self.orderOut(nil)
+      NSApp.setActivationPolicy(.accessory)
+    }
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     let prefs = PreferencesStore.shared.load()
     if prefs.backgroundMonitoringEnabled {
-      // Keep menu bar monitoring running when the dashboard window is closed.
+      // Keep menu bar monitoring running silently when the window is closed.
       self.orderOut(nil)
-      DiagnosticLogger.shared.log(.info, source: "window", message: "Dashboard window hidden; background monitoring remains active")
+      if prefs.showMenuBarIcon {
+        NSApp.setActivationPolicy(.accessory)
+      }
+      DiagnosticLogger.shared.log(.info, source: "window", message: "Window hidden to menu bar; background monitoring remains active")
       return false
     }
     return true
