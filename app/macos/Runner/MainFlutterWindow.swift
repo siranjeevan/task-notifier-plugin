@@ -1,0 +1,34 @@
+import Cocoa
+import FlutterMacOS
+
+class MainFlutterWindow: NSWindow, NSWindowDelegate {
+  override func awakeFromNib() {
+    let flutterViewController = FlutterViewController()
+    let windowFrame = self.frame
+    self.contentViewController = flutterViewController
+    self.setFrame(windowFrame, display: true)
+    self.minSize = NSSize(width: 920, height: 640)
+    self.title = "Antigravity Task Notifier"
+    self.titlebarAppearsTransparent = true
+    self.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.059, blue: 0.078, alpha: 1.0)
+    self.delegate = self
+
+    RegisterGeneratedPlugins(registry: flutterViewController)
+    if let appDelegate = NSApplication.shared.delegate as? AppDelegate {
+      appDelegate.configureChannels(with: flutterViewController)
+    }
+
+    super.awakeFromNib()
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    let prefs = PreferencesStore.shared.load()
+    if prefs.backgroundMonitoringEnabled {
+      // Keep menu bar monitoring running when the dashboard window is closed.
+      self.orderOut(nil)
+      DiagnosticLogger.shared.log(.info, source: "window", message: "Dashboard window hidden; background monitoring remains active")
+      return false
+    }
+    return true
+  }
+}

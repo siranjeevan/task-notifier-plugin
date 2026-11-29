@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.antigravity-task-notifier/schemas/event.schema.json",
+  "title": "AntigravityTaskNotifierEvent",
+  "description": "Authenticated local IPC event sent from the Antigravity plugin to the Antigravity Task Notifier desktop app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "eventType",
+    "subtype",
+    "sourceHook",
+    "timestamp",
+    "nonce",
+    "signature",
+    "metadata"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Deterministic SHA-256 identifier for idempotency and duplicate suppression."
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "task.completed",
+        "task.failed",
+        "agent.input_required",
+        "agent.approval_required",
+        "agent.input_resolved",
+        "session.started"
+      ]
+    },
+    "subtype": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sourceHook": {
+      "type": "string",
+      "enum": ["Stop", "PreToolUse", "PostToolUse", "SessionStart"]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "HMAC-SHA256 hex digest over the canonical event fields using ipc.token."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationId", "workspaceName", "ideSurface"],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "workspaceName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "modelName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "taskPreview": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "toolName": {
+          "type": "string",
+          "enum": ["ask_question", "ask_permission"]
+        },
+        "terminationReason": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fullyIdle": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ideSurface": {
+          "type": "string",
+          "enum": ["ide", "app", "cli", "unknown"]
+        }
+      }
+    }
+  }
+}

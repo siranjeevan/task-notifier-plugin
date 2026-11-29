@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "task-notifier",
+  "displayName": "Task Notifier",
+  "version": "1.0.0",
+  "description": "Sends authenticated local lifecycle events to the Antigravity Task Notifier macOS desktop app on task completion and supported input requests.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Antigravity Task Notifier Contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "notifications",
+    "macos",
+    "hooks",
+    "lifecycle",
+    "desktop"
+  ]
+}
