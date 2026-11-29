@@ -17,7 +17,7 @@ antigravity-task-notifier
 
 ## What It Does
 
-1. Downloads `Antigravity-Task-Notifier-v1.0.3-macOS.zip` (`Universal: Apple Silicon + Intel`) and verifies its SHA-256 checksum.
+1. Downloads `Antigravity-Task-Notifier-v1.0.4-macOS.zip` (`Universal: Apple Silicon + Intel`) and verifies its SHA-256 checksum.
 2. Extracts `Antigravity Task Notifier.app` into `/Applications` and clears macOS Gatekeeper quarantine.
 3. Installs the `task-notifier` hook plugin into `~/.gemini/config/plugins/task-notifier` via `agy plugin install` (or from the bundled plugin inside the app).
 4. Launches **Antigravity Task Notifier**.

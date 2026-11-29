@@ -201,6 +201,11 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       event.eventType == "agent.input_required" || event.eventType == "agent.approval_required"
     let soundName = isActionRequired ? prefs.actionRequiredSound : prefs.completionSound
 
+    let workspaceThread = event.workspaceName.trimmingCharacters(in: .whitespacesAndNewlines)
+    let threadId = workspaceThread.isEmpty
+      ? "com.antigravity.notifier"
+      : "com.antigravity.notifier.\(workspaceThread)"
+
     deliverNativeNotification(
       identifier: event.eventId,
       title: formatted.title,
@@ -208,6 +213,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       body: formatted.body,
       soundName: soundName,
       categoryIdentifier: isActionRequired ? "ANTIGRAVITY_ACTION_REQUIRED" : "ANTIGRAVITY_COMPLETION",
+      threadIdentifier: threadId,
       timeSensitive: isActionRequired
     )
 
@@ -257,6 +263,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     body: String,
     soundName: String,
     categoryIdentifier: String,
+    threadIdentifier: String = "com.antigravity.notifier",
     timeSensitive: Bool,
     completion: ((Bool, String?) -> Void)? = nil
   ) {
@@ -282,7 +289,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
         content.body = body
         content.sound = self.resolveSound(named: soundName)
         content.categoryIdentifier = categoryIdentifier
-        content.threadIdentifier = "com.antigravity.notifier"
+        content.threadIdentifier = threadIdentifier
         if #available(macOS 12.0, *) {
           content.interruptionLevel = timeSensitive ? .timeSensitive : .active
         }
@@ -415,10 +422,12 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   ) -> (title: String, subtitle: String, body: String) {
     let localTime = timeFormatter.string(from: event.timestampDate)
     let preview = prefs.notificationPreviewEnabled ? event.taskPreview : nil
+    let workspace = event.workspaceName.trimmingCharacters(in: .whitespacesAndNewlines)
+    let projectSuffix = (!workspace.isEmpty && workspace != "Workspace") ? " · \(workspace)" : ""
 
     switch event.eventType {
     case "task.completed":
-      let title = "Task Completed"
+      let title = "Task Completed\(projectSuffix)"
       let body: String
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)” • \(localTime)"
@@ -428,13 +437,13 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       return (title, "", body)
 
     case "task.failed":
-      let title = "Task Stopped"
+      let title = "Task Stopped\(projectSuffix)"
       let reason = event.terminationReason ?? event.subtype
       let body = "Stopped (\(reason)) at \(localTime)."
       return (title, "", body)
 
     case "agent.input_required":
-      let title = "Action Required"
+      let title = "Action Required\(projectSuffix)"
       let body: String
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)”"
@@ -444,7 +453,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       return (title, "", body)
 
     case "agent.approval_required":
-      let title = "Approval Required"
+      let title = "Approval Required\(projectSuffix)"
       let body: String
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)”"
@@ -454,7 +463,7 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       return (title, "", body)
 
     default:
-      return ("Antigravity Task Notifier", "", "Lifecycle update at \(localTime).")
+      return ("Antigravity Task Notifier\(projectSuffix)", "", "Lifecycle update at \(localTime).")
     }
   }
 
