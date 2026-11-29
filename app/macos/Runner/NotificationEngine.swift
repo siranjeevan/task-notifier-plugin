@@ -397,7 +397,23 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     if trimmed.caseInsensitiveCompare("Default") == .orderedSame {
       return .default
     }
-    return UNNotificationSound(named: UNNotificationSoundName("\(trimmed).aiff"))
+    if Bundle.main.url(forResource: trimmed, withExtension: "aiff") != nil {
+      return UNNotificationSound(named: UNNotificationSoundName("\(trimmed).aiff"))
+    }
+    let userSoundURL = AppPaths.homeDirectoryURL
+      .appendingPathComponent("Library", isDirectory: true)
+      .appendingPathComponent("Sounds", isDirectory: true)
+      .appendingPathComponent("\(trimmed).aiff")
+    if FileManager.default.fileExists(atPath: userSoundURL.path) {
+      return UNNotificationSound(named: UNNotificationSoundName("\(trimmed).aiff"))
+    }
+    DiagnosticLogger.shared.log(
+      .warn,
+      source: "notifications",
+      message: "Requested sound file not bundled; falling back to default system notification sound",
+      data: ["sound": trimmed]
+    )
+    return .default
   }
 
   private func formatNotification(
