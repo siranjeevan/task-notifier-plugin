@@ -8,6 +8,17 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
   private var eventSink: FlutterEventSink?
   private var isTerminating = false
   private var isSystemPoweringOff = false
+  private var launchedAt = Date()
+
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    launchedAt = Date()
+    let prefs = PreferencesStore.shared.load()
+    if prefs.startInBackground && prefs.showMenuBarIcon {
+      (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
+      NSApp.setActivationPolicy(.accessory)
+    }
+    super.applicationWillFinishLaunching(notification)
+  }
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
     super.applicationDidFinishLaunching(notification)
@@ -62,8 +73,11 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     purgeLegacyHistoryFiles()
 
     if initialPrefs.startInBackground && initialPrefs.showMenuBarIcon {
+      (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
       mainFlutterWindow?.orderOut(nil)
       NSApp.setActivationPolicy(.accessory)
+    } else {
+      showDashboardWindow()
     }
 
     DiagnosticLogger.shared.log(.info, source: "app", message: "Antigravity Task Notifier started")
@@ -93,6 +107,7 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
 
     let prefs = PreferencesStore.shared.load()
     if prefs.backgroundMonitoringEnabled && prefs.showMenuBarIcon {
+      (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
       mainFlutterWindow?.orderOut(nil)
       NSApp.setActivationPolicy(.accessory)
       DiagnosticLogger.shared.log(
@@ -113,13 +128,18 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     if !flag {
+      if let mainWindow = mainFlutterWindow as? MainFlutterWindow,
+         mainWindow.suppressAutomaticPresentation,
+         Date().timeIntervalSince(launchedAt) < 2.0 {
+        return false
+      }
       showDashboardWindow()
     }
     return true
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
-    return true
+    return false
   }
 
   func configureChannels(with controller: FlutterViewController) {
@@ -147,6 +167,9 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
   }
 
   func showDashboardWindow() {
+    if let window = mainFlutterWindow as? MainFlutterWindow {
+      window.suppressAutomaticPresentation = false
+    }
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
     if let window = mainFlutterWindow {
