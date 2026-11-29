@@ -104,20 +104,23 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   }
 
   func requestAuthorization(completion: ((Bool, String?) -> Void)? = nil) {
-    center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
-      DispatchQueue.main.async {
-        self?.refreshAuthorizationStatus { status in
-          let errMsg: String?
-          if let error = error {
-            errMsg = error.localizedDescription
-          } else if !granted || status == .denied {
-            errMsg = "Notification permission was denied in macOS."
-          } else {
-            errMsg = nil
+    DispatchQueue.main.async {
+      NSApp.activate(ignoringOtherApps: true)
+      self.center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
+        DispatchQueue.main.async {
+          self?.refreshAuthorizationStatus { status in
+            let errMsg: String?
+            if let error = error {
+              errMsg = error.localizedDescription
+            } else if !granted || status == .denied {
+              errMsg = "Notification permission was denied in macOS."
+            } else {
+              errMsg = nil
+            }
+            self?.lastPermissionError = errMsg
+            self?.onStateChanged?()
+            completion?(granted, errMsg)
           }
-          self?.lastPermissionError = errMsg
-          self?.onStateChanged?()
-          completion?(granted, errMsg)
         }
       }
     }
@@ -366,14 +369,11 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
           completion?(false, msg)
           return
         }
-        self.center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
-          DispatchQueue.main.async {
-            self.refreshAuthorizationStatus()
-          }
+        self.requestAuthorization { granted, errText in
           if granted {
             dispatchBlock()
           } else {
-            let msg = error?.localizedDescription ?? "macOS notification permission was not granted."
+            let msg = errText ?? "macOS notification permission was not granted."
             if isHistoryBacked {
               SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "permission_denied", error: msg)
             }
