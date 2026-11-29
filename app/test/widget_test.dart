@@ -121,6 +121,12 @@ class FakeNotifierBridge implements NotifierBridge {
       {'accepted': permissionStatus == 'authorized'};
 
   @override
+  Future<void> previewSound(String soundName) async {}
+
+  @override
+  Future<Map<String, Object?>> pickCustomSound() async => {'picked': false};
+
+  @override
   Future<List<DiagnosticLogEntry>> getDiagnosticLogs({int limit = 50}) async => const [];
 
   @override

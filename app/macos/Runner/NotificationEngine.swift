@@ -389,6 +389,60 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
+  func previewSound(named soundName: String) {
+    let trimmed = soundName.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty || trimmed.caseInsensitiveCompare("None") == .orderedSame {
+      return
+    }
+    if trimmed.caseInsensitiveCompare("Default") == .orderedSame {
+      NSSound.beep()
+      return
+    }
+    if let url = resolveSoundFileURL(named: trimmed) {
+      DispatchQueue.main.async {
+        NSSound(contentsOf: url, byReference: true)?.play()
+      }
+      return
+    }
+    DispatchQueue.main.async {
+      if let sysSound = NSSound(named: NSSound.Name(trimmed)) {
+        sysSound.play()
+      } else {
+        NSSound.beep()
+      }
+    }
+  }
+
+  private func resolveSoundFileURL(named name: String) -> URL? {
+    let hasExtension = name.contains(".")
+    if hasExtension {
+      if let url = Bundle.main.url(forResource: name, withExtension: nil) {
+        return url
+      }
+      let userURL = AppPaths.homeDirectoryURL
+        .appendingPathComponent("Library", isDirectory: true)
+        .appendingPathComponent("Sounds", isDirectory: true)
+        .appendingPathComponent(name)
+      if FileManager.default.fileExists(atPath: userURL.path) {
+        return userURL
+      }
+    } else {
+      for ext in ["aiff", "wav", "caf"] {
+        if let url = Bundle.main.url(forResource: name, withExtension: ext) {
+          return url
+        }
+        let userURL = AppPaths.homeDirectoryURL
+          .appendingPathComponent("Library", isDirectory: true)
+          .appendingPathComponent("Sounds", isDirectory: true)
+          .appendingPathComponent("\(name).\(ext)")
+        if FileManager.default.fileExists(atPath: userURL.path) {
+          return userURL
+        }
+      }
+    }
+    return nil
+  }
+
   private func resolveSound(named soundName: String) -> UNNotificationSound? {
     let trimmed = soundName.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty || trimmed.caseInsensitiveCompare("None") == .orderedSame {
@@ -397,20 +451,13 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     if trimmed.caseInsensitiveCompare("Default") == .orderedSame {
       return .default
     }
-    if Bundle.main.url(forResource: trimmed, withExtension: "aiff") != nil {
-      return UNNotificationSound(named: UNNotificationSoundName("\(trimmed).aiff"))
-    }
-    let userSoundURL = AppPaths.homeDirectoryURL
-      .appendingPathComponent("Library", isDirectory: true)
-      .appendingPathComponent("Sounds", isDirectory: true)
-      .appendingPathComponent("\(trimmed).aiff")
-    if FileManager.default.fileExists(atPath: userSoundURL.path) {
-      return UNNotificationSound(named: UNNotificationSoundName("\(trimmed).aiff"))
+    if let url = resolveSoundFileURL(named: trimmed) {
+      return UNNotificationSound(named: UNNotificationSoundName(url.lastPathComponent))
     }
     DiagnosticLogger.shared.log(
       .warn,
       source: "notifications",
-      message: "Requested sound file not bundled; falling back to default system notification sound",
+      message: "Requested sound file not found; falling back to default system notification sound",
       data: ["sound": trimmed]
     )
     return .default

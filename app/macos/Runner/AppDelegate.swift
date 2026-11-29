@@ -229,6 +229,45 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
         ])
       }
 
+    case "previewSound":
+      let args = call.arguments as? [String: Any]
+      let soundName = args?["soundName"] as? String ?? "Glass"
+      NotificationEngine.shared.previewSound(named: soundName)
+      result(true)
+
+    case "pickCustomSound":
+      let panel = NSOpenPanel()
+      var allowed: [UTType] = [.aiff, .wav]
+      if let caf = UTType(filenameExtension: "caf") {
+        allowed.append(caf)
+      }
+      panel.allowedContentTypes = allowed
+      panel.canChooseFiles = true
+      panel.canChooseDirectories = false
+      panel.allowsMultipleSelection = false
+      panel.title = "Choose Notification Sound (.aiff, .wav, .caf)"
+      panel.begin { response in
+        guard response == .OK, let srcURL = panel.url else {
+          result(["picked": false])
+          return
+        }
+        let soundsDir = AppPaths.homeDirectoryURL
+          .appendingPathComponent("Library", isDirectory: true)
+          .appendingPathComponent("Sounds", isDirectory: true)
+        do {
+          try FileManager.default.createDirectory(at: soundsDir, withIntermediateDirectories: true)
+          let destURL = soundsDir.appendingPathComponent(srcURL.lastPathComponent)
+          if FileManager.default.fileExists(atPath: destURL.path) {
+            try FileManager.default.removeItem(at: destURL)
+          }
+          try FileManager.default.copyItem(at: srcURL, to: destURL)
+          NotificationEngine.shared.previewSound(named: srcURL.lastPathComponent)
+          result(["picked": true, "soundName": srcURL.lastPathComponent])
+        } catch {
+          result(FlutterError(code: "SOUND_IMPORT_FAILED", message: error.localizedDescription, details: nil))
+        }
+      }
+
     case "getDiagnosticLogs":
       let args = call.arguments as? [String: Any]
       let limit = args?["limit"] as? Int ?? 50

@@ -134,13 +134,15 @@ class SettingsScreen extends StatelessWidget {
                   prefs.copyWith(notificationPreviewEnabled: v),
                 ),
               ),
-              _SoundDropdownRow(
+              _SoundSelectorBlock(
                 title: 'Completion notification sound',
                 value: prefs.completionSound,
-                onChanged: (sound) => controller.updatePreferences(
-                  prefs.copyWith(completionSound: sound),
-                ),
-                onTest: () => controller.sendTestNotification(kind: 'completion'),
+                onSelect: (sound) {
+                  controller.previewSound(sound);
+                  controller.updatePreferences(prefs.copyWith(completionSound: sound));
+                },
+                onPickCustom: () => controller.pickCustomSound(forActionRequired: false),
+                onTestBanner: () => controller.sendTestNotification(kind: 'completion'),
               ),
             ],
           ),
@@ -167,13 +169,15 @@ class SettingsScreen extends StatelessWidget {
                   prefs.copyWith(approvalNotificationsEnabled: v),
                 ),
               ),
-              _SoundDropdownRow(
+              _SoundSelectorBlock(
                 title: 'Action-required notification sound',
                 value: prefs.actionRequiredSound,
-                onChanged: (sound) => controller.updatePreferences(
-                  prefs.copyWith(actionRequiredSound: sound),
-                ),
-                onTest: () => controller.sendTestNotification(kind: 'action_required'),
+                onSelect: (sound) {
+                  controller.previewSound(sound);
+                  controller.updatePreferences(prefs.copyWith(actionRequiredSound: sound));
+                },
+                onPickCustom: () => controller.pickCustomSound(forActionRequired: true),
+                onTestBanner: () => controller.sendTestNotification(kind: 'action_required'),
               ),
               const SizedBox(height: 10),
               Container(
@@ -371,66 +375,161 @@ class _SwitchTile extends StatelessWidget {
   }
 }
 
-class _SoundDropdownRow extends StatelessWidget {
-  const _SoundDropdownRow({
+class _SoundSelectorBlock extends StatelessWidget {
+  const _SoundSelectorBlock({
     required this.title,
     required this.value,
-    required this.onChanged,
-    required this.onTest,
+    required this.onSelect,
+    required this.onPickCustom,
+    required this.onTestBanner,
   });
 
   final String title;
   final String value;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onTest;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onPickCustom;
+  final VoidCallback onTestBanner;
 
   @override
   Widget build(BuildContext context) {
-    final normalizedValue = NotifierPreferences.availableSounds.contains(value)
-        ? value
-        : NotifierPreferences.availableSounds.first;
+    final isCustom = !NotifierPreferences.availableSounds.contains(value);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isCustom
+                          ? 'Active: Custom file ($value) — click any sound below to audition'
+                          : 'Active: $value (${NotifierPreferences.soundDescriptions[value] ?? 'System sound'}) — click any chip to hear it',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: onPickCustom,
+                icon: const Icon(Icons.audio_file_outlined, size: 15),
+                label: const Text('Custom File…'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.borderSubtle),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: onTestBanner,
+                icon: const Icon(Icons.notifications_none_rounded, size: 15),
+                label: const Text('Test Banner'),
+              ),
+            ],
           ),
-          DropdownButtonHideUnderline(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.bgElevated,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: DropdownButton<String>(
-                value: normalizedValue,
-                dropdownColor: AppColors.bgElevated,
-                style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                items: NotifierPreferences.availableSounds
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                    .toList(),
-                onChanged: (next) {
-                  if (next != null) onChanged(next);
-                },
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          TextButton(
-            onPressed: onTest,
-            child: const Text('Preview'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final sound in NotifierPreferences.availableSounds)
+                _SoundChip(
+                  label: sound,
+                  description: NotifierPreferences.soundDescriptions[sound],
+                  selected: value == sound,
+                  onTap: () => onSelect(sound),
+                ),
+              if (isCustom)
+                _SoundChip(
+                  label: value,
+                  description: 'Custom',
+                  selected: true,
+                  onTap: () => onSelect(value),
+                ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SoundChip extends StatelessWidget {
+  const _SoundChip({
+    required this.label,
+    this.description,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? description;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.violetDeep.withValues(alpha: 0.24) : AppColors.bgElevated,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? AppColors.violetPrimary : AppColors.borderSubtle,
+              width: selected ? 1.3 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                label == 'None'
+                    ? Icons.volume_off_rounded
+                    : selected
+                        ? Icons.volume_up_rounded
+                        : Icons.music_note_rounded,
+                size: 13.5,
+                color: selected ? AppColors.violetSoft : AppColors.textMuted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+                ),
+              ),
+              if (description != null) ...[
+                const SizedBox(width: 5),
+                Text(
+                  '· $description',
+                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

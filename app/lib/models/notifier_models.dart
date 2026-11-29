@@ -38,14 +38,41 @@ class NotifierPreferences {
 
   static const List<String> availableSounds = [
     'Glass',
-    'Ping',
-    'Hero',
-    'Purr',
-    'Submarine',
+    'Tink',
     'Pop',
+    'Purr',
+    'Blow',
+    'Bottle',
+    'Hero',
+    'Ping',
+    'Submarine',
+    'Funk',
+    'Morse',
+    'Sosumi',
+    'Frog',
+    'Basso',
     'Default',
     'None',
   ];
+
+  static const Map<String, String> soundDescriptions = {
+    'Glass': 'Crisp chime',
+    'Tink': 'Soft tap',
+    'Pop': 'Light bubble',
+    'Purr': 'Warm hum',
+    'Blow': 'Airy swell',
+    'Bottle': 'Hollow note',
+    'Hero': 'Bright rise',
+    'Ping': 'Clear bell',
+    'Submarine': 'Deep pulse',
+    'Funk': 'Punchy synth',
+    'Morse': 'Short blip',
+    'Sosumi': 'Classic tone',
+    'Frog': 'Quick chirp',
+    'Basso': 'Low alert',
+    'Default': 'System default',
+    'None': 'Silent',
+  };
 
   factory NotifierPreferences.fromMap(Map<Object?, Object?> map) {
     return NotifierPreferences(

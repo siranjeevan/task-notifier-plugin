@@ -17,6 +17,8 @@ abstract interface class NotifierBridge {
   Future<void> openNotificationSettings();
   Future<Map<String, Object?>> setLaunchAtLogin(bool enabled);
   Future<Map<String, Object?>> sendTestNotification({String kind = 'completion'});
+  Future<void> previewSound(String soundName);
+  Future<Map<String, Object?>> pickCustomSound();
   Future<List<DiagnosticLogEntry>> getDiagnosticLogs({int limit = 50});
   Future<Map<String, Object?>> installLocalPlugin(String sourcePath);
 }
@@ -111,6 +113,17 @@ class MethodChannelNotifierBridge implements NotifierBridge {
       {'kind': kind},
     );
     return raw ?? const {'accepted': false};
+  }
+
+  @override
+  Future<void> previewSound(String soundName) async {
+    await _channel.invokeMethod<void>('previewSound', {'soundName': soundName});
+  }
+
+  @override
+  Future<Map<String, Object?>> pickCustomSound() async {
+    final raw = await _channel.invokeMapMethod<String, Object?>('pickCustomSound');
+    return raw ?? const {'picked': false};
   }
 
   @override

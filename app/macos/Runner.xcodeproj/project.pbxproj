@@ -341,7 +341,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "echo \"$PRODUCT_NAME.app\" > \"$PROJECT_DIR\"/Flutter/ephemeral/.app_filename && \"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh embed && PLUGIN_SRC=\"$PROJECT_DIR/../../antigravity-plugin\" && if [ -d \"$PLUGIN_SRC\" ]; then DEST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/antigravity-plugin\"; rm -rf \"$DEST\" && mkdir -p \"$DEST\" && cp -R \"$PLUGIN_SRC/plugin.json\" \"$PLUGIN_SRC/hooks.json\" \"$PLUGIN_SRC/package.json\" \"$PLUGIN_SRC/assets\" \"$PLUGIN_SRC/scripts\" \"$DEST/\" && chmod 755 \"$DEST/scripts/run-hook.sh\"; fi && for snd in Glass Ping Hero Purr Submarine Pop; do if [ -f \"/System/Library/Sounds/$snd.aiff\" ]; then cp -f \"/System/Library/Sounds/$snd.aiff\" \"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$snd.aiff\"; fi; done\n";
+			shellScript = "echo \"$PRODUCT_NAME.app\" > \"$PROJECT_DIR\"/Flutter/ephemeral/.app_filename && \"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh embed && PLUGIN_SRC=\"$PROJECT_DIR/../../antigravity-plugin\" && if [ -d \"$PLUGIN_SRC\" ]; then DEST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/antigravity-plugin\"; rm -rf \"$DEST\" && mkdir -p \"$DEST\" && cp -R \"$PLUGIN_SRC/plugin.json\" \"$PLUGIN_SRC/hooks.json\" \"$PLUGIN_SRC/package.json\" \"$PLUGIN_SRC/assets\" \"$PLUGIN_SRC/scripts\" \"$DEST/\" && chmod 755 \"$DEST/scripts/run-hook.sh\"; fi && for snd in /System/Library/Sounds/*.aiff; do if [ -f \"$snd\" ]; then cp -f \"$snd\" \"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$(basename \"$snd\")\"; fi; done\n";
 		};
 		33CC111E2044C6BF0003C045 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;

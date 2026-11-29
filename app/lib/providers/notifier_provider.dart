@@ -177,6 +177,24 @@ class NotifierController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> previewSound(String soundName) async {
+    await _bridge.previewSound(soundName);
+  }
+
+  Future<void> pickCustomSound({required bool forActionRequired}) async {
+    final res = await _bridge.pickCustomSound();
+    if ((res['picked'] as bool?) == true && res['soundName'] is String) {
+      final soundName = res['soundName'] as String;
+      final current = _snapshot.preferences;
+      final next = forActionRequired
+          ? current.copyWith(actionRequiredSound: soundName)
+          : current.copyWith(completionSound: soundName);
+      await updatePreferences(next);
+      _statusBanner = 'Custom sound "$soundName" imported and selected.';
+      notifyListeners();
+    }
+  }
+
   Future<void> clearHistory() async {
     await _bridge.clearHistory();
     _statusBanner = 'Local notification history cleared.';
