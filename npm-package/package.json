@@ -4,7 +4,7 @@
   "description": "One-command macOS installer for Antigravity Task Notifier and its Antigravity IDE/CLI plugin",
   "type": "module",
   "bin": {
-    "antigravity-task-notifier": "./bin/install.mjs"
+    "antigravity-task-notifier": "bin/install.mjs"
   },
   "files": [
     "bin/",
@@ -18,7 +18,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/siranjeevan/task-notifier-plugin.git"
+    "url": "git+https://github.com/siranjeevan/task-notifier-plugin.git"
   },
   "homepage": "https://github.com/siranjeevan/task-notifier-plugin#readme",
   "keywords": [
