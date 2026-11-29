@@ -50,8 +50,20 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     MenuBarController.shared.setVisible(initialPrefs.showMenuBarIcon)
     IPCServer.shared.start()
     NotificationEngine.shared.refreshAuthorizationStatus()
+    purgeLegacyHistoryFiles()
 
     DiagnosticLogger.shared.log(.info, source: "app", message: "Antigravity Task Notifier started")
+  }
+
+  private func purgeLegacyHistoryFiles() {
+    let fm = FileManager.default
+    let appSupport = AppPaths.appSupportDirectoryURL
+    for file in ["history.db", "history.db-wal", "history.db-shm"] {
+      let url = appSupport.appendingPathComponent(file)
+      if fm.fileExists(atPath: url.path) {
+        try? fm.removeItem(at: url)
+      }
+    }
   }
 
   override func applicationWillTerminate(_ notification: Notification) {
@@ -117,16 +129,12 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
 
   private func buildSnapshot() -> [String: Any] {
     let prefs = PreferencesStore.shared.load().toDictionary()
-    let stats = SQLiteStore.shared.getStats().toDictionary()
     let connection = IPCServer.shared.connectionStatusDictionary()
-    let recent = SQLiteStore.shared.queryHistory(filter: "all", search: "", limit: 10).map { $0.toDictionary() }
     let launchAtLogin = LaunchAtLoginManager.shared.status()
 
     var snapshot: [String: Any] = [
       "preferences": prefs,
-      "stats": stats,
       "connection": connection,
-      "recentHistory": recent,
       "permissionStatus": NotificationEngine.shared.permissionStatusString(),
       "launchAtLogin": launchAtLogin,
     ]
@@ -162,42 +170,6 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
       MenuBarController.shared.refreshMenu()
       pushStateUpdate()
       result(updated.toDictionary())
-
-    case "queryHistory":
-      let args = call.arguments as? [String: Any]
-      let filter = args?["filter"] as? String ?? "all"
-      let search = args?["search"] as? String ?? ""
-      let limit = args?["limit"] as? Int ?? 200
-      let records = SQLiteStore.shared.queryHistory(filter: filter, search: search, limit: limit).map {
-        $0.toDictionary()
-      }
-      result(records)
-
-    case "clearHistory":
-      SQLiteStore.shared.clearHistory()
-      MenuBarController.shared.refreshMenu()
-      pushStateUpdate()
-      result(true)
-
-    case "exportHistory":
-      let jsonString = SQLiteStore.shared.exportHistoryJsonString()
-      let panel = NSSavePanel()
-      panel.nameFieldStringValue = "antigravity-notification-history.json"
-      panel.allowedContentTypes = [.json]
-      panel.canCreateDirectories = true
-      panel.begin { response in
-        if response == .OK, let url = panel.url {
-          do {
-            try jsonString.write(to: url, atomically: true, encoding: .utf8)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            result(["exported": true, "path": url.path])
-          } catch {
-            result(FlutterError(code: "EXPORT_FAILED", message: error.localizedDescription, details: nil))
-          }
-        } else {
-          result(["exported": false])
-        }
-      }
 
     case "requestNotificationPermission":
       NotificationEngine.shared.requestAuthorization { granted, error in

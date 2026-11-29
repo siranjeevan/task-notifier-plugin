@@ -33,6 +33,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   private(set) var lastPermissionError: String?
 
   private let center = UNUserNotificationCenter.current()
+  private var seenEventIds: [String: Date] = [:]
+  private let dedupLock = NSLock()
   private let timeFormatter: DateFormatter = {
     let df = DateFormatter()
     df.dateStyle = .none
@@ -150,10 +152,10 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  /// Processes a validated, authenticated IPC event.
+  /// Processes a validated, authenticated IPC event without persisting notification history.
   /// Returns "accepted", "duplicate", or "suppressed".
   func processEvent(_ event: IncomingNotifierEvent) -> String {
-    if event.eventType != "session.started" && SQLiteStore.shared.hasSeenEvent(eventId: event.eventId) {
+    if event.eventType != "session.started" && isDuplicateEvent(eventId: event.eventId) {
       DiagnosticLogger.shared.log(
         .info,
         source: "engine",
@@ -161,10 +163,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
         data: ["eventId": event.eventId, "eventType": event.eventType]
       )
       return "duplicate"
-    }
-
-    if event.eventType != "session.started" {
-      SQLiteStore.shared.markEventSeen(eventId: event.eventId)
     }
 
     if event.eventType == "session.started" || event.eventType == "agent.input_resolved" {
@@ -176,24 +174,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
 
     let prefs = PreferencesStore.shared.load()
     let formatted = formatNotification(event: event, prefs: prefs)
-    let epochMs = Int64(event.timestampDate.timeIntervalSince1970 * 1000)
 
     if !prefs.monitoringEnabled {
-      SQLiteStore.shared.insertNotification(
-        eventId: event.eventId,
-        eventType: event.eventType,
-        subtype: event.subtype,
-        workspaceName: event.workspaceName,
-        modelName: event.modelName,
-        taskPreview: prefs.notificationPreviewEnabled ? event.taskPreview : nil,
-        title: formatted.title,
-        message: formatted.body,
-        timestamp: event.timestamp,
-        timestampEpochMs: epochMs,
-        durationMs: event.durationMs,
-        deliveryStatus: "monitoring_paused",
-        deliveryError: "Background monitoring is paused."
-      )
       notifyStateChangedAsync()
       return "suppressed"
     }
@@ -211,41 +193,9 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     }
 
     if !categoryEnabled {
-      SQLiteStore.shared.insertNotification(
-        eventId: event.eventId,
-        eventType: event.eventType,
-        subtype: event.subtype,
-        workspaceName: event.workspaceName,
-        modelName: event.modelName,
-        taskPreview: prefs.notificationPreviewEnabled ? event.taskPreview : nil,
-        title: formatted.title,
-        message: formatted.body,
-        timestamp: event.timestamp,
-        timestampEpochMs: epochMs,
-        durationMs: event.durationMs,
-        deliveryStatus: "suppressed",
-        deliveryError: "Notification category disabled in Settings."
-      )
       notifyStateChangedAsync()
       return "suppressed"
     }
-
-    // Insert as pending first; update strictly inside UNUserNotificationCenter callback.
-    SQLiteStore.shared.insertNotification(
-      eventId: event.eventId,
-      eventType: event.eventType,
-      subtype: event.subtype,
-      workspaceName: event.workspaceName,
-      modelName: event.modelName,
-      taskPreview: prefs.notificationPreviewEnabled ? event.taskPreview : nil,
-      title: formatted.title,
-      message: formatted.body,
-      timestamp: event.timestamp,
-      timestampEpochMs: epochMs,
-      durationMs: event.durationMs,
-      deliveryStatus: "pending",
-      deliveryError: nil
-    )
 
     let isActionRequired =
       event.eventType == "agent.input_required" || event.eventType == "agent.approval_required"
@@ -258,11 +208,24 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       body: formatted.body,
       soundName: soundName,
       categoryIdentifier: isActionRequired ? "ANTIGRAVITY_ACTION_REQUIRED" : "ANTIGRAVITY_COMPLETION",
-      timeSensitive: isActionRequired,
-      isHistoryBacked: true
+      timeSensitive: isActionRequired
     )
 
     return "accepted"
+  }
+
+  private func isDuplicateEvent(eventId: String) -> Bool {
+    dedupLock.lock()
+    defer { dedupLock.unlock() }
+    let now = Date()
+    if let seenAt = seenEventIds[eventId], now.timeIntervalSince(seenAt) < 600 {
+      return true
+    }
+    if seenEventIds.count > 500 {
+      seenEventIds = seenEventIds.filter { now.timeIntervalSince($0.value) < 600 }
+    }
+    seenEventIds[eventId] = now
+    return false
   }
 
   func sendTestNotification(kind: String, completion: @escaping (Bool, String?) -> Void) {
@@ -283,7 +246,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       soundName: soundName,
       categoryIdentifier: isAction ? "ANTIGRAVITY_ACTION_REQUIRED" : "ANTIGRAVITY_COMPLETION",
       timeSensitive: isAction,
-      isHistoryBacked: false,
       completion: completion
     )
   }
@@ -296,7 +258,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     soundName: String,
     categoryIdentifier: String,
     timeSensitive: Bool,
-    isHistoryBacked: Bool,
     completion: ((Bool, String?) -> Void)? = nil
   ) {
     center.getNotificationSettings { [weak self] settings in
@@ -307,9 +268,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
         DispatchQueue.main.async {
           self.authorizationStatus = .denied
           self.lastPermissionError = msg
-        }
-        if isHistoryBacked {
-          SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "permission_denied", error: msg)
         }
         DiagnosticLogger.shared.log(.warn, source: "notifications", message: msg, data: ["eventId": identifier])
         self.notifyStateChangedAsync()
@@ -333,9 +291,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
         self.center.add(request) { error in
           if let error = error {
             let errText = error.localizedDescription
-            if isHistoryBacked {
-              SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "failed", error: errText)
-            }
             DiagnosticLogger.shared.log(
               .error,
               source: "notifications",
@@ -345,9 +300,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
             self.notifyStateChangedAsync()
             completion?(false, errText)
           } else {
-            if isHistoryBacked {
-              SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "delivered", error: nil)
-            }
             DiagnosticLogger.shared.log(
               .info,
               source: "notifications",
@@ -363,9 +315,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       if settings.authorizationStatus == .notDetermined {
         if ProcessInfo.processInfo.environment["ANTIGRAVITY_NOTIFIER_SKIP_AUTH_PROMPT"] == "1" {
           let msg = "macOS notification authorization skipped in headless test mode."
-          if isHistoryBacked {
-            SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "permission_denied", error: msg)
-          }
           self.notifyStateChangedAsync()
           completion?(false, msg)
           return
@@ -375,9 +324,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
             dispatchBlock()
           } else {
             let msg = errText ?? "macOS notification permission was not granted."
-            if isHistoryBacked {
-              SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "permission_denied", error: msg)
-            }
             DiagnosticLogger.shared.log(.warn, source: "notifications", message: msg, data: ["eventId": identifier])
             self.notifyStateChangedAsync()
             completion?(false, msg)

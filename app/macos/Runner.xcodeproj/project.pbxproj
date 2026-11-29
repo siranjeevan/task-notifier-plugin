@@ -29,7 +29,6 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		A1B2C301294CF71000000001 /* DiagnosticLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000001 /* DiagnosticLogger.swift */; };
 		A1B2C301294CF71000000002 /* PreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000002 /* PreferencesStore.swift */; };
-		A1B2C301294CF71000000003 /* SQLiteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000003 /* SQLiteStore.swift */; };
 		A1B2C301294CF71000000004 /* LaunchAtLoginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000004 /* LaunchAtLoginManager.swift */; };
 		A1B2C301294CF71000000005 /* NotificationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000005 /* NotificationEngine.swift */; };
 		A1B2C301294CF71000000006 /* IPCServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C302294CF71000000006 /* IPCServer.swift */; };
@@ -81,7 +80,6 @@
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
 		A1B2C302294CF71000000001 /* DiagnosticLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticLogger.swift; sourceTree = "<group>"; };
 		A1B2C302294CF71000000002 /* PreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesStore.swift; sourceTree = "<group>"; };
-		A1B2C302294CF71000000003 /* SQLiteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteStore.swift; sourceTree = "<group>"; };
 		A1B2C302294CF71000000004 /* LaunchAtLoginManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginManager.swift; sourceTree = "<group>"; };
 		A1B2C302294CF71000000005 /* NotificationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationEngine.swift; sourceTree = "<group>"; };
 		A1B2C302294CF71000000006 /* IPCServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCServer.swift; sourceTree = "<group>"; };
@@ -186,7 +184,6 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				A1B2C302294CF71000000001 /* DiagnosticLogger.swift */,
 				A1B2C302294CF71000000002 /* PreferencesStore.swift */,
-				A1B2C302294CF71000000003 /* SQLiteStore.swift */,
 				A1B2C302294CF71000000004 /* LaunchAtLoginManager.swift */,
 				A1B2C302294CF71000000005 /* NotificationEngine.swift */,
 				A1B2C302294CF71000000006 /* IPCServer.swift */,
@@ -382,7 +379,6 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				A1B2C301294CF71000000001 /* DiagnosticLogger.swift in Sources */,
 				A1B2C301294CF71000000002 /* PreferencesStore.swift in Sources */,
-				A1B2C301294CF71000000003 /* SQLiteStore.swift in Sources */,
 				A1B2C301294CF71000000004 /* LaunchAtLoginManager.swift in Sources */,
 				A1B2C301294CF71000000005 /* NotificationEngine.swift in Sources */,
 				A1B2C301294CF71000000006 /* IPCServer.swift in Sources */,
@@ -525,10 +521,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.0;
 			};
@@ -661,10 +653,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
-				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -684,10 +672,6 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
-				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-lsqlite3",
 				);
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.0;

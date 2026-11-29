@@ -130,36 +130,6 @@ class NotifierPreferences {
   }
 }
 
-class NotificationStats {
-  const NotificationStats({
-    required this.totalCompleted,
-    required this.totalActionRequired,
-    required this.todayCount,
-    required this.totalCount,
-  });
-
-  final int totalCompleted;
-  final int totalActionRequired;
-  final int todayCount;
-  final int totalCount;
-
-  static const NotificationStats empty = NotificationStats(
-    totalCompleted: 0,
-    totalActionRequired: 0,
-    todayCount: 0,
-    totalCount: 0,
-  );
-
-  factory NotificationStats.fromMap(Map<Object?, Object?> map) {
-    return NotificationStats(
-      totalCompleted: (map['totalCompleted'] as num?)?.toInt() ?? 0,
-      totalActionRequired: (map['totalActionRequired'] as num?)?.toInt() ?? 0,
-      todayCount: (map['todayCount'] as num?)?.toInt() ?? 0,
-      totalCount: (map['totalCount'] as num?)?.toInt() ?? 0,
-    );
-  }
-}
-
 class ConnectionStatus {
   const ConnectionStatus({
     required this.state,
@@ -246,138 +216,36 @@ class LaunchAtLoginStatus {
   }
 }
 
-class NotificationRecord {
-  const NotificationRecord({
-    required this.id,
-    required this.eventId,
-    required this.eventType,
-    required this.subtype,
-    required this.workspaceName,
-    this.modelName,
-    this.taskPreview,
-    required this.title,
-    required this.message,
-    required this.timestamp,
-    required this.timestampEpochMs,
-    this.durationMs,
-    required this.deliveryStatus,
-    this.deliveryError,
-  });
-
-  final int id;
-  final String eventId;
-  final String eventType;
-  final String subtype;
-  final String workspaceName;
-  final String? modelName;
-  final String? taskPreview;
-  final String title;
-  final String message;
-  final String timestamp;
-  final int timestampEpochMs;
-  final int? durationMs;
-  final String deliveryStatus;
-  final String? deliveryError;
-
-  bool get isActionRequired =>
-      eventType == 'agent.input_required' || eventType == 'agent.approval_required';
-
-  bool get isCompleted => eventType == 'task.completed' || eventType == 'task.failed';
-
-  factory NotificationRecord.fromMap(Map<Object?, Object?> map) {
-    return NotificationRecord(
-      id: (map['id'] as num?)?.toInt() ?? 0,
-      eventId: (map['eventId'] as String?) ?? '',
-      eventType: (map['eventType'] as String?) ?? '',
-      subtype: (map['subtype'] as String?) ?? '',
-      workspaceName: (map['workspaceName'] as String?) ?? 'Workspace',
-      modelName: map['modelName'] as String?,
-      taskPreview: map['taskPreview'] as String?,
-      title: (map['title'] as String?) ?? '',
-      message: (map['message'] as String?) ?? '',
-      timestamp: (map['timestamp'] as String?) ?? '',
-      timestampEpochMs: (map['timestampEpochMs'] as num?)?.toInt() ?? 0,
-      durationMs: (map['durationMs'] as num?)?.toInt(),
-      deliveryStatus: (map['deliveryStatus'] as String?) ?? 'pending',
-      deliveryError: map['deliveryError'] as String?,
-    );
-  }
-}
-
-class DiagnosticLogEntry {
-  const DiagnosticLogEntry({
-    required this.ts,
-    required this.source,
-    required this.level,
-    required this.message,
-    this.data,
-  });
-
-  final String ts;
-  final String source;
-  final String level;
-  final String message;
-  final Map<String, Object?>? data;
-
-  factory DiagnosticLogEntry.fromMap(Map<Object?, Object?> map) {
-    final rawData = map['data'];
-    Map<String, Object?>? dataMap;
-    if (rawData is Map) {
-      dataMap = rawData.map((k, v) => MapEntry(k.toString(), v));
-    }
-    return DiagnosticLogEntry(
-      ts: (map['ts'] as String?) ?? '',
-      source: (map['source'] as String?) ?? 'app',
-      level: (map['level'] as String?) ?? 'info',
-      message: (map['message'] as String?) ?? '',
-      data: dataMap,
-    );
-  }
-}
-
 class NotifierSnapshot {
   const NotifierSnapshot({
     required this.preferences,
-    required this.stats,
     required this.connection,
-    required this.recentHistory,
     required this.permissionStatus,
     this.permissionError,
     required this.launchAtLogin,
   });
 
   final NotifierPreferences preferences;
-  final NotificationStats stats;
   final ConnectionStatus connection;
-  final List<NotificationRecord> recentHistory;
   final String permissionStatus;
   final String? permissionError;
   final LaunchAtLoginStatus launchAtLogin;
 
   static const NotifierSnapshot initial = NotifierSnapshot(
     preferences: NotifierPreferences.defaults,
-    stats: NotificationStats.empty,
     connection: ConnectionStatus.initial,
-    recentHistory: [],
     permissionStatus: 'not_determined',
     launchAtLogin: LaunchAtLoginStatus.initial,
   );
 
   factory NotifierSnapshot.fromMap(Map<Object?, Object?> map) {
     final prefsMap = (map['preferences'] as Map<Object?, Object?>?) ?? const {};
-    final statsMap = (map['stats'] as Map<Object?, Object?>?) ?? const {};
     final connMap = (map['connection'] as Map<Object?, Object?>?) ?? const {};
     final loginMap = (map['launchAtLogin'] as Map<Object?, Object?>?) ?? const {};
-    final recentRaw = (map['recentHistory'] as List<Object?>?) ?? const [];
 
     return NotifierSnapshot(
       preferences: NotifierPreferences.fromMap(prefsMap),
-      stats: NotificationStats.fromMap(statsMap),
       connection: ConnectionStatus.fromMap(connMap),
-      recentHistory: recentRaw
-          .whereType<Map<Object?, Object?>>()
-          .map(NotificationRecord.fromMap)
-          .toList(),
       permissionStatus: (map['permissionStatus'] as String?) ?? 'not_determined',
       permissionError: map['permissionError'] as String?,
       launchAtLogin: LaunchAtLoginStatus.fromMap(loginMap),

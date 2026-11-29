@@ -10,8 +10,7 @@ class FakeNotifierBridge implements NotifierBridge {
   FakeNotifierBridge({
     this.permissionStatus = 'authorized',
     this.permissionError,
-    List<NotificationRecord>? records,
-  }) : _records = records ?? [];
+  });
 
   final StreamController<NotifierSnapshot> _streamController =
       StreamController<NotifierSnapshot>.broadcast();
@@ -19,24 +18,16 @@ class FakeNotifierBridge implements NotifierBridge {
   String permissionStatus;
   String? permissionError;
   NotifierPreferences prefs = NotifierPreferences.defaults;
-  final List<NotificationRecord> _records;
   bool launchAtLoginEnabled = false;
   bool pluginInstalled = true;
+  final List<String> previewedSounds = [];
 
   @override
   Stream<NotifierSnapshot> get snapshotStream => _streamController.stream;
 
   NotifierSnapshot _buildSnapshot() {
-    final completed = _records.where((r) => r.isCompleted).length;
-    final actionReq = _records.where((r) => r.isActionRequired).length;
     return NotifierSnapshot(
       preferences: prefs,
-      stats: NotificationStats(
-        totalCompleted: completed,
-        totalActionRequired: actionReq,
-        todayCount: _records.length,
-        totalCount: _records.length,
-      ),
       connection: ConnectionStatus(
         state: 'connected',
         ipcListening: true,
@@ -48,7 +39,6 @@ class FakeNotifierBridge implements NotifierBridge {
         pluginInstalled: pluginInstalled,
         pluginPath: '~/.gemini/config/plugins/task-notifier',
       ),
-      recentHistory: _records,
       permissionStatus: permissionStatus,
       permissionError: permissionError,
       launchAtLogin: LaunchAtLoginStatus(
@@ -76,34 +66,6 @@ class FakeNotifierBridge implements NotifierBridge {
   }
 
   @override
-  Future<List<NotificationRecord>> queryHistory({
-    String filter = 'all',
-    String search = '',
-    int limit = 200,
-  }) async {
-    return _records.where((r) {
-      if (filter == 'completed' && !r.isCompleted) return false;
-      if (filter == 'action_required' && !r.isActionRequired) return false;
-      if (search.isNotEmpty) {
-        final q = search.toLowerCase();
-        return r.workspaceName.toLowerCase().contains(q) ||
-            r.title.toLowerCase().contains(q) ||
-            r.message.toLowerCase().contains(q);
-      }
-      return true;
-    }).toList();
-  }
-
-  @override
-  Future<bool> clearHistory() async {
-    _records.clear();
-    return true;
-  }
-
-  @override
-  Future<Map<String, Object?>> exportHistory() async => {'exported': true, 'path': '/tmp/out.json'};
-
-  @override
   Future<Map<String, Object?>> requestNotificationPermission() async =>
       {'granted': permissionStatus == 'authorized', 'status': permissionStatus};
 
@@ -121,13 +83,12 @@ class FakeNotifierBridge implements NotifierBridge {
       {'accepted': permissionStatus == 'authorized'};
 
   @override
-  Future<void> previewSound(String soundName) async {}
+  Future<void> previewSound(String soundName) async {
+    previewedSounds.add(soundName);
+  }
 
   @override
   Future<Map<String, Object?>> pickCustomSound() async => {'picked': false};
-
-  @override
-  Future<List<DiagnosticLogEntry>> getDiagnosticLogs({int limit = 50}) async => const [];
 
   @override
   Future<Map<String, Object?>> installLocalPlugin(String sourcePath) async {
@@ -141,40 +102,12 @@ class FakeNotifierBridge implements NotifierBridge {
 }
 
 void main() {
-  testWidgets('Dashboard renders stats, recent records, and handles section switching', (tester) async {
-    tester.view.physicalSize = const Size(1280, 860);
+  testWidgets('Home screen renders notification toggles and sound picker without history', (tester) async {
+    tester.view.physicalSize = const Size(900, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final bridge = FakeNotifierBridge(
-      records: [
-        NotificationRecord(
-          id: 1,
-          eventId: 'a' * 64,
-          eventType: 'task.completed',
-          subtype: 'normal_stop',
-          workspaceName: 'notify',
-          title: 'Antigravity — Task Completed',
-          message: 'Finished "Build notifier" at 12:00 PM.',
-          timestamp: DateTime.now().toIso8601String(),
-          timestampEpochMs: nowMs,
-          deliveryStatus: 'delivered',
-        ),
-        NotificationRecord(
-          id: 2,
-          eventId: 'b' * 64,
-          eventType: 'agent.input_required',
-          subtype: 'ask_question',
-          workspaceName: 'notify',
-          title: 'Antigravity — Action Required',
-          message: 'Agent needs your input: "Choose target"',
-          timestamp: DateTime.now().toIso8601String(),
-          timestampEpochMs: nowMs,
-          deliveryStatus: 'delivered',
-        ),
-      ],
-    );
+    final bridge = FakeNotifierBridge();
     addTearDown(bridge.dispose);
 
     final controller = NotifierController(bridge);
@@ -183,24 +116,23 @@ void main() {
     await tester.pumpWidget(AntigravityNotifierApp(controller: controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsWidgets);
-    expect(find.text('Total Completed Tasks'), findsOneWidget);
-    expect(find.text('Input Required Events'), findsOneWidget);
-    expect(find.textContaining('Antigravity — Task Completed'), findsOneWidget);
+    expect(find.text('Antigravity Task Notifier'), findsOneWidget);
+    expect(find.text('Notification Sounds'), findsOneWidget);
+    expect(find.text('Task Completed Sound'), findsOneWidget);
+    expect(find.text('Action Required Sound'), findsOneWidget);
+    expect(find.text('History'), findsNothing);
 
-    await tester.tap(find.text('History'));
+    final tinkChip = find.text('Tink').first;
+    await tester.ensureVisible(tinkChip);
     await tester.pumpAndSettle();
-    expect(find.text('Notification History'), findsOneWidget);
-    expect(find.text('Action Required'), findsOneWidget);
-
-    await tester.tap(find.text('Settings'));
+    await tester.tap(tinkChip);
     await tester.pumpAndSettle();
-    expect(find.text('Task Completion'), findsOneWidget);
-    expect(find.text('Local-Only Processing Active'), findsOneWidget);
+    expect(bridge.previewedSounds, contains('Tink'));
+    expect(bridge.prefs.completionSound, 'Tink');
   });
 
   testWidgets('Permission denied warning banner renders when macOS permission is denied', (tester) async {
-    tester.view.physicalSize = const Size(1280, 860);
+    tester.view.physicalSize = const Size(900, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 

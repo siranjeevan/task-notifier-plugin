@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -21,38 +21,18 @@ const releaseAppPath = path.join(
   'Release',
   'antigravity_task_notifier.app'
 );
-const debugAppPath = path.join(
-  repoRoot,
-  'app',
-  'build',
-  'macos',
-  'Build',
-  'Products',
-  'Debug',
-  'antigravity_task_notifier.app'
-);
+assert.ok(fs.existsSync(releaseAppPath), `Release .app not found at ${releaseAppPath}`);
 
-const appBundlePath = fs.existsSync(releaseAppPath) ? releaseAppPath : debugAppPath;
-assert.ok(fs.existsSync(appBundlePath), `Built .app not found at ${releaseAppPath} or ${debugAppPath}`);
-
-const executablePath = path.join(appBundlePath, 'Contents', 'MacOS', 'antigravity_task_notifier');
-const bundledPluginPath = path.join(appBundlePath, 'Contents', 'Resources', 'antigravity-plugin');
+const executablePath = path.join(releaseAppPath, 'Contents', 'MacOS', 'antigravity_task_notifier');
+const bundledPluginPath = path.join(releaseAppPath, 'Contents', 'Resources', 'antigravity-plugin');
 const bundledRunHook = path.join(bundledPluginPath, 'scripts', 'run-hook.sh');
-
-assert.ok(fs.existsSync(executablePath), `Executable missing: ${executablePath}`);
-assert.ok(fs.existsSync(bundledRunHook), `Bundled plugin run-hook.sh missing: ${bundledRunHook}`);
+const { canonicalSigningString } = await import(path.join(bundledPluginPath, 'scripts', 'bridge.js'));
 
 const testHome = fs.mkdtempSync('/tmp/agy-e2e-');
-const appSupportRun = path.join(testHome, '.agynotify');
-const socketPath = path.join(appSupportRun, 'events.sock');
-const tokenPath = path.join(appSupportRun, 'ipc.token');
-const dbPath = path.join(
-  testHome,
-  'Library',
-  'Application Support',
-  'AntigravityTaskNotifier',
-  'history.db'
-);
+const runDir = path.join(testHome, '.agynotify');
+const socketPath = path.join(runDir, 'events.sock');
+const tokenPath = path.join(runDir, 'ipc.token');
+const dbPath = path.join(testHome, 'Library', 'Application Support', 'AntigravityTaskNotifier', 'history.db');
 
 async function waitForFile(filePath, timeoutMs = 15000) {
   const start = Date.now();
@@ -79,7 +59,25 @@ async function runBundledHook(eventName, payload) {
   return JSON.parse(stdout.trim());
 }
 
-console.log(`Testing live macOS bundle: ${appBundlePath}`);
+async function sendDirectSignedEvent(token, unsignedEvent) {
+  const signature = crypto
+    .createHmac('sha256', Buffer.from(token, 'utf8'))
+    .update(canonicalSigningString(unsignedEvent), 'utf8')
+    .digest('hex');
+
+  return new Promise((resolve, reject) => {
+    const sock = net.createConnection({ path: socketPath });
+    let buf = '';
+    sock.on('connect', () => sock.write(JSON.stringify({ ...unsignedEvent, signature }) + '\n'));
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+    });
+    sock.on('end', () => resolve(JSON.parse(buf.trim())));
+    sock.on('error', reject);
+  });
+}
+
+console.log(`Testing live macOS bundle (no-history mode): ${releaseAppPath}`);
 const appProc = spawn(executablePath, [], {
   env: {
     ...process.env,
@@ -92,86 +90,68 @@ const appProc = spawn(executablePath, [], {
 try {
   await waitForFile(socketPath, 15000);
   await waitForFile(tokenPath, 5000);
-  await waitForFile(dbPath, 5000);
 
-  // Verify strict 0600 permissions on socket, token, and db
   assert.equal(fs.statSync(socketPath).mode & 0o777, 0o600);
   assert.equal(fs.statSync(tokenPath).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(dbPath).mode & 0o777, 0o600);
+  const token = fs.readFileSync(tokenPath, 'utf8').trim();
 
-  // 1. SessionStart
+  // 1. Run real bundled hook scripts end-to-end
   assert.deepEqual(
     await runBundledHook('SessionStart', {
       conversationId: 'live-conv-1',
       workspacePaths: ['/Users/alice/private/my-app'],
       transcriptPath: `${testHome}/.gemini/antigravity-ide/brain/live-conv-1/transcript.jsonl`,
-      modelName: 'gemini-4-hydrogen',
     }),
     {}
   );
-
-  // 2. Task completion (Stop)
-  const stopPayload = {
-    conversationId: 'live-conv-1',
-    workspacePaths: ['/Users/alice/private/my-app'],
-    transcriptPath: `${testHome}/.gemini/antigravity-ide/brain/live-conv-1/transcript.jsonl`,
-    modelName: 'gemini-4-hydrogen',
-    lastUserInput: 'Verify live macOS bundle ```const secret = 1;``` pipeline',
-    executionNum: 1,
-    terminationReason: 'NO_TOOL_CALL',
-    fullyIdle: true,
-  };
-  assert.deepEqual(await runBundledHook('Stop', stopPayload), {});
-
-  // 3. Duplicate Stop -> must not create a 2nd DB row
-  assert.deepEqual(await runBundledHook('Stop', stopPayload), {});
-
-  // 4. Input required (ask_question)
+  assert.deepEqual(
+    await runBundledHook('Stop', {
+      conversationId: 'live-conv-1',
+      workspacePaths: ['/Users/alice/private/my-app'],
+      lastUserInput: 'Verify no-history pipeline',
+      executionNum: 1,
+      terminationReason: 'NO_TOOL_CALL',
+      fullyIdle: true,
+    }),
+    {}
+  );
   assert.deepEqual(
     await runBundledHook('PreToolUse', {
       conversationId: 'live-conv-1',
-      workspacePaths: ['/Users/alice/private/my-app'],
       stepIdx: 2,
       toolCall: {
         id: 'q-1',
         name: 'ask_question',
-        args: { questions: [{ question: 'Deploy to staging?' }] },
+        args: { questions: [{ question: 'Continue?' }] },
       },
     }),
     { decision: 'allow' }
   );
 
-  // 5. Approval required (ask_permission)
-  assert.deepEqual(
-    await runBundledHook('PreToolUse', {
-      conversationId: 'live-conv-1',
-      workspacePaths: ['/Users/alice/private/my-app'],
-      stepIdx: 3,
-      toolCall: {
-        id: 'p-1',
-        name: 'ask_permission',
-        args: { Action: 'write_file', Reason: 'Update config' },
-      },
-    }),
-    { decision: 'allow' }
-  );
+  // 2. Verify server-side deduplication directly over IPC
+  const dupSeed = 'e'.repeat(64);
+  const dupEvent1 = {
+    schemaVersion: '1.0',
+    eventId: dupSeed,
+    eventType: 'task.completed',
+    subtype: 'normal_stop',
+    sourceHook: 'Stop',
+    timestamp: new Date().toISOString(),
+    nonce: crypto.randomBytes(16).toString('hex'),
+    metadata: { conversationId: 'conv-dup', workspaceName: 'notify', ideSurface: 'ide' },
+  };
+  const dupAck1 = await sendDirectSignedEvent(token, dupEvent1);
+  assert.equal(dupAck1.ok, true);
+  assert.equal(dupAck1.status, 'accepted');
 
-  // 6. General tool (run_command) -> must be ignored (zero false positives)
-  assert.deepEqual(
-    await runBundledHook('PreToolUse', {
-      conversationId: 'live-conv-1',
-      workspacePaths: ['/Users/alice/private/my-app'],
-      stepIdx: 4,
-      toolCall: {
-        id: 'cmd-1',
-        name: 'run_command',
-        args: { CommandLine: 'echo hi' },
-      },
-    }),
-    { decision: 'allow' }
-  );
+  const dupAck2 = await sendDirectSignedEvent(token, {
+    ...dupEvent1,
+    nonce: crypto.randomBytes(16).toString('hex'),
+  });
+  assert.equal(dupAck2.ok, true);
+  assert.equal(dupAck2.status, 'duplicate');
 
-  // 7. Forged HMAC rejection directly against Swift IPCServer
+  // 3. Forged HMAC rejection
   const forgedAck = await new Promise((resolve, reject) => {
     const sock = net.createConnection({ path: socketPath });
     let buf = '';
@@ -186,11 +166,7 @@ try {
           timestamp: new Date().toISOString(),
           nonce: 'd'.repeat(32),
           signature: '0'.repeat(64),
-          metadata: {
-            conversationId: 'forged',
-            workspaceName: 'forged',
-            ideSurface: 'ide',
-          },
+          metadata: { conversationId: 'forged', workspaceName: 'forged', ideSurface: 'ide' },
         }) + '\n'
       );
     });
@@ -203,35 +179,18 @@ try {
   assert.equal(forgedAck.ok, false);
   assert.equal(forgedAck.error, 'hmac_verification_failed');
 
-  // Allow async UNUserNotificationCenter callback to finalize delivery_status
-  await new Promise((r) => setTimeout(r, 800));
+  // 4. Verify zero persistent notification history database is created on disk
+  assert.equal(fs.existsSync(dbPath), false, 'history.db should not exist in zero-history mode');
 
-  // Query SQLite database
-  const { stdout: sqliteOut } = await execFileAsync('sqlite3', [
-    '-json',
-    dbPath,
-    'SELECT event_type, subtype, workspace_name, task_preview, delivery_status, delivery_error FROM notification_history ORDER BY id ASC;',
-  ]);
-  const rows = JSON.parse(sqliteOut.trim());
-  assert.equal(rows.length, 3, `Expected 3 rows, got ${rows.length}: ${sqliteOut}`);
-  assert.deepEqual(
-    rows.map((r) => r.event_type),
-    ['task.completed', 'agent.input_required', 'agent.approval_required']
-  );
-  assert.equal(rows[0].workspace_name, 'my-app');
-  assert.equal(rows[0].task_preview.includes('const secret'), false);
-  assert.equal(JSON.stringify(rows).includes('/Users/alice/private'), false);
-
-  // Check zero network ports/connections opened by the app process
+  // 5. Verify zero network ports opened by the running app
   try {
     const { stdout: lsofOut } = await execFileAsync('lsof', ['-nP', '-i', '-a', '-p', String(appProc.pid)]);
     assert.equal(lsofOut.trim(), '', `Expected zero network sockets, found:\n${lsofOut}`);
   } catch (err) {
-    // lsof exits with code 1 when no matching network files exist — that's expected and good!
     assert.equal(err.code, 1);
   }
 
-  console.log('LIVE APP E2E PASSED:', JSON.stringify(rows, null, 2));
+  console.log('LIVE APP E2E PASSED (zero persistent history, dedup + HMAC + zero network verified)');
 } finally {
   appProc.kill('SIGTERM');
   await new Promise((r) => setTimeout(r, 400));

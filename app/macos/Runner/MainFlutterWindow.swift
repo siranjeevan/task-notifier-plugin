@@ -7,7 +7,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
-    self.minSize = NSSize(width: 920, height: 640)
+    self.minSize = NSSize(width: 700, height: 580)
+    self.setContentSize(NSSize(width: 780, height: 700))
     self.title = "Antigravity Task Notifier"
     self.titlebarAppearsTransparent = true
     self.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.059, blue: 0.078, alpha: 1.0)

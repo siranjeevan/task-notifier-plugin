@@ -6,20 +6,12 @@ abstract interface class NotifierBridge {
   Future<NotifierSnapshot> getSnapshot();
   Future<NotifierPreferences> updatePreferences(NotifierPreferences prefs);
   Future<NotifierPreferences> setMonitoringEnabled(bool enabled);
-  Future<List<NotificationRecord>> queryHistory({
-    String filter = 'all',
-    String search = '',
-    int limit = 200,
-  });
-  Future<bool> clearHistory();
-  Future<Map<String, Object?>> exportHistory();
   Future<Map<String, Object?>> requestNotificationPermission();
   Future<void> openNotificationSettings();
   Future<Map<String, Object?>> setLaunchAtLogin(bool enabled);
   Future<Map<String, Object?>> sendTestNotification({String kind = 'completion'});
   Future<void> previewSound(String soundName);
   Future<Map<String, Object?>> pickCustomSound();
-  Future<List<DiagnosticLogEntry>> getDiagnosticLogs({int limit = 50});
   Future<Map<String, Object?>> installLocalPlugin(String sourcePath);
 }
 
@@ -56,34 +48,6 @@ class MethodChannelNotifierBridge implements NotifierBridge {
       {'enabled': enabled},
     );
     return NotifierPreferences.fromMap(result ?? const {});
-  }
-
-  @override
-  Future<List<NotificationRecord>> queryHistory({
-    String filter = 'all',
-    String search = '',
-    int limit = 200,
-  }) async {
-    final raw = await _channel.invokeListMethod<Object?>(
-      'queryHistory',
-      {'filter': filter, 'search': search, 'limit': limit},
-    );
-    return (raw ?? const [])
-        .whereType<Map<Object?, Object?>>()
-        .map(NotificationRecord.fromMap)
-        .toList();
-  }
-
-  @override
-  Future<bool> clearHistory() async {
-    final ok = await _channel.invokeMethod<bool>('clearHistory');
-    return ok ?? false;
-  }
-
-  @override
-  Future<Map<String, Object?>> exportHistory() async {
-    final raw = await _channel.invokeMapMethod<String, Object?>('exportHistory');
-    return raw ?? const {'exported': false};
   }
 
   @override
@@ -124,18 +88,6 @@ class MethodChannelNotifierBridge implements NotifierBridge {
   Future<Map<String, Object?>> pickCustomSound() async {
     final raw = await _channel.invokeMapMethod<String, Object?>('pickCustomSound');
     return raw ?? const {'picked': false};
-  }
-
-  @override
-  Future<List<DiagnosticLogEntry>> getDiagnosticLogs({int limit = 50}) async {
-    final raw = await _channel.invokeListMethod<Object?>(
-      'getDiagnosticLogs',
-      {'limit': limit},
-    );
-    return (raw ?? const [])
-        .whereType<Map<Object?, Object?>>()
-        .map(DiagnosticLogEntry.fromMap)
-        .toList();
   }
 
   @override

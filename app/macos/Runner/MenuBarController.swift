@@ -35,7 +35,6 @@ final class MenuBarController: NSObject {
     let conn = IPCServer.shared.connectionStatusDictionary()
     let connState = conn["state"] as? String ?? "idle"
     let waiting = conn["waitingForUserInput"] as? Bool ?? false
-    let latest = SQLiteStore.shared.latestRecord()
 
     if let button = item.button {
       let symbolName: String
@@ -84,21 +83,9 @@ final class MenuBarController: NSObject {
     connItem.isEnabled = false
     menu.addItem(connItem)
 
-    if let latest = latest {
-      let previewText = "\(latest.title) — \(latest.workspaceName)"
-      let truncated = previewText.count > 44 ? String(previewText.prefix(43)) + "…" : previewText
-      let recentItem = NSMenuItem(title: "Recent: \(truncated)", action: #selector(handleOpenDashboard), keyEquivalent: "")
-      recentItem.target = self
-      menu.addItem(recentItem)
-    } else {
-      let emptyItem = NSMenuItem(title: "Recent: No notifications yet", action: nil, keyEquivalent: "")
-      emptyItem.isEnabled = false
-      menu.addItem(emptyItem)
-    }
-
     menu.addItem(.separator())
 
-    let openItem = NSMenuItem(title: "Open Dashboard", action: #selector(handleOpenDashboard), keyEquivalent: "o")
+    let openItem = NSMenuItem(title: "Open Settings", action: #selector(handleOpenDashboard), keyEquivalent: "o")
     openItem.target = self
     menu.addItem(openItem)
 
