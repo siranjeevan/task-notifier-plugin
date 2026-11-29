@@ -68,7 +68,19 @@ async function main() {
             recordSessionStart(convId, paths.sessionTimesPath);
         }
         const durationMs = inferredEvent === 'Stop' && convId ? getSessionDurationMs(convId, paths.sessionTimesPath) : undefined;
-        const detection = classifyHookEvent(inferredEvent, parsed, { durationMs });
+        let transcriptSize;
+        if (inferredEvent === 'Stop' &&
+            typeof parsed === 'object' &&
+            parsed !== null &&
+            typeof parsed.transcriptPath === 'string') {
+            try {
+                transcriptSize = fs.statSync(parsed.transcriptPath).size;
+            }
+            catch {
+                transcriptSize = undefined;
+            }
+        }
+        const detection = classifyHookEvent(inferredEvent, parsed, { durationMs, transcriptSize });
         if (detection.action === 'ignore') {
             process.stdout.write(`${JSON.stringify(hookSuccessResponse(inferredEvent))}\n`);
             return;

@@ -81,6 +81,21 @@ test('classifyHookEvent classifies normal Stop as task.completed with determinis
   assert.equal(res1.event.metadata.ideSurface, 'ide');
   assert.equal(res1.event.metadata.durationMs, 4200);
   assert.equal(res1.event.eventId, res2.event.eventId);
+
+  // Subsequent turn in the same conversation (executionNum resets to 1) must get a fresh eventId
+  const nextTurnSameConv = classifyHookEvent(
+    'Stop',
+    { ...payload, executionNum: 1, lastUserInput: 'hi' },
+    { transcriptSize: 1024 }
+  );
+  const firstTurnLike = classifyHookEvent(
+    'Stop',
+    { ...payload, executionNum: 1 },
+    { transcriptSize: 512 }
+  );
+  assert.equal(nextTurnSameConv.action, 'emit');
+  assert.equal(firstTurnLike.action, 'emit');
+  assert.notEqual(nextTurnSameConv.event.eventId, firstTurnLike.event.eventId);
 });
 
 test('classifyHookEvent ignores USER_CANCELED Stop events', () => {

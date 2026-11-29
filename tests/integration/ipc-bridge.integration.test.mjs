@@ -138,6 +138,17 @@ test('Integration: Task Completion, Input Required, Deduplication, IDE Restart, 
     const dupStopOut = await runPluginHook('Stop', stopPayload, env);
     assert.deepEqual(dupStopOut, {});
 
+    // 2b. Second turn in the SAME conversationId (executionNum: 1) must NOT be suppressed
+    const turn2Out = await runPluginHook(
+      'Stop',
+      {
+        ...stopPayload,
+        lastUserInput: 'hi',
+      },
+      env
+    );
+    assert.deepEqual(turn2Out, {});
+
     // 3. Input Required (ask_question) + Non-false-positive (run_command)
     const questionOut = await runPluginHook(
       'PreToolUse',
@@ -169,10 +180,11 @@ test('Integration: Task Completion, Input Required, Deduplication, IDE Restart, 
     );
     assert.deepEqual(cmdOut, { decision: 'allow' });
 
-    assert.equal(mock.received.length, 3); // session.started, task.completed (once), agent.input_required
+    assert.equal(mock.received.length, 4); // session.started, task.completed (turn 1), task.completed (turn 2), agent.input_required
     assert.equal(mock.received[0].eventType, 'session.started');
     assert.equal(mock.received[1].eventType, 'task.completed');
-    assert.equal(mock.received[2].eventType, 'agent.input_required');
+    assert.equal(mock.received[2].eventType, 'task.completed');
+    assert.equal(mock.received[3].eventType, 'agent.input_required');
 
     // Privacy check: no full workspace path, no code block
     const stopMeta = mock.received[1].metadata;

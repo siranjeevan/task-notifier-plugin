@@ -113,7 +113,7 @@ function extractPermissionPreview(args: Record<string, unknown> | undefined): st
 export function classifyHookEvent(
   hookEventName: HookEventName,
   rawPayload: unknown,
-  options?: { now?: Date; nonce?: string; durationMs?: number }
+  options?: { now?: Date; nonce?: string; durationMs?: number; transcriptSize?: number }
 ): DetectionResult {
   if (!isPlainObject(rawPayload)) {
     return { action: 'ignore', reason: 'malformed_payload_not_object' };
@@ -267,12 +267,19 @@ export function classifyHookEvent(
   const hasErrorText = typeof stop.error === 'string' && stop.error.trim().length > 0;
   const isFailure = FAILURE_TERMINATION_REASONS.has(terminationReason) || hasErrorText;
   const taskPreview = sanitizePreview(payload.lastUserInput, 80);
+  const inputHash = computeEventId(typeof payload.lastUserInput === 'string' ? payload.lastUserInput : '').slice(0, 16);
+  const transcriptSize =
+    typeof options?.transcriptSize === 'number' && Number.isFinite(options.transcriptSize)
+      ? Math.max(0, Math.floor(options.transcriptSize))
+      : 0;
 
   return {
     action: 'emit',
     event: {
       schemaVersion: '1.0',
-      eventId: computeEventId(`stop:${conversationId}:${executionNum}:${terminationReason}`),
+      eventId: computeEventId(
+        `stop:${conversationId}:${executionNum}:${terminationReason}:${inputHash}:${transcriptSize}`
+      ),
       eventType: isFailure ? 'task.failed' : 'task.completed',
       subtype: isFailure
         ? terminationReason.toLowerCase()

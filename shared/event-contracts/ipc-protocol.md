@@ -39,7 +39,7 @@ Verification in Swift MUST use constant-time comparison on the decoded digest by
 ## 3. Deterministic Event IDs & Deduplication
 
 - `eventId` is the SHA-256 hex digest of a deterministic key:
-  - `Stop`: `stop:${conversationId}:${executionNum}:${terminationReason}`
+  - `Stop`: `stop:${conversationId}:${executionNum}:${terminationReason}:${inputHash16}:${transcriptByteSize}` (ensures multi-turn tasks in the same conversation generate distinct IDs while identical retries remain idempotent)
   - `PreToolUse`: `pre_tool:${conversationId}:${stepIdx}:${toolCall.id ?? toolCall.name}`
   - `PostToolUse`: `post_tool:${conversationId}:${stepIdx}:${toolCall.id ?? toolCall.name}`
   - `SessionStart`: `session_start:${conversationId}`
