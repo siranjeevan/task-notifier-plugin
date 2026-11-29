@@ -112,7 +112,7 @@ final class MenuBarController: NSObject {
 
     menu.addItem(.separator())
 
-    let quitItem = NSMenuItem(title: "Quit Antigravity Task Notifier", action: #selector(handleQuit), keyEquivalent: "q")
+    let quitItem = NSMenuItem(title: "Quit Completely", action: #selector(handleQuit), keyEquivalent: "")
     quitItem.target = self
     menu.addItem(quitItem)
 

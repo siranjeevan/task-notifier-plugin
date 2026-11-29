@@ -192,7 +192,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   _ToggleRow(
                     title: 'Run in menu bar when closed',
-                    subtitle: 'Keep listening in the background after closing this window.',
+                    subtitle: 'Keep listening in the background after closing this window or pressing Cmd+Q.',
                     value: prefs.backgroundMonitoringEnabled,
                     onChanged: (v) => controller.updatePreferences(
                       prefs.copyWith(backgroundMonitoringEnabled: v),

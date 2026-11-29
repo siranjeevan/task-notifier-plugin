@@ -7,9 +7,18 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
   private var methodChannel: FlutterMethodChannel?
   private var eventSink: FlutterEventSink?
   private var isTerminating = false
+  private var isSystemPoweringOff = false
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
     super.applicationDidFinishLaunching(notification)
+
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.willPowerOffNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.isSystemPoweringOff = true
+    }
 
     let initialPrefs = PreferencesStore.shared.load()
     if initialPrefs.startMonitoringAutomatically {
@@ -75,6 +84,26 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     IPCServer.shared.stop()
     DiagnosticLogger.shared.log(.info, source: "app", message: "Antigravity Task Notifier terminating")
     super.applicationWillTerminate(notification)
+  }
+
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if isTerminating || isSystemPoweringOff {
+      return .terminateNow
+    }
+
+    let prefs = PreferencesStore.shared.load()
+    if prefs.backgroundMonitoringEnabled && prefs.showMenuBarIcon {
+      mainFlutterWindow?.orderOut(nil)
+      NSApp.setActivationPolicy(.accessory)
+      DiagnosticLogger.shared.log(
+        .info,
+        source: "app",
+        message: "Cmd+Q intercepted; hiding window to background menu bar"
+      )
+      return .terminateCancel
+    }
+
+    return .terminateNow
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
