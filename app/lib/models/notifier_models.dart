@@ -28,7 +28,7 @@ class NotifierPreferences {
   static const NotifierPreferences defaults = NotifierPreferences(
     monitoringEnabled: true,
     startMonitoringAutomatically: true,
-    showMenuBarIcon: true,
+    showMenuBarIcon: false,
     backgroundMonitoringEnabled: true,
     startInBackground: true,
     completionNotificationsEnabled: true,
@@ -81,7 +81,7 @@ class NotifierPreferences {
     return NotifierPreferences(
       monitoringEnabled: (map['monitoringEnabled'] as bool?) ?? true,
       startMonitoringAutomatically: (map['startMonitoringAutomatically'] as bool?) ?? true,
-      showMenuBarIcon: (map['showMenuBarIcon'] as bool?) ?? true,
+      showMenuBarIcon: (map['showMenuBarIcon'] as bool?) ?? false,
       backgroundMonitoringEnabled: (map['backgroundMonitoringEnabled'] as bool?) ?? true,
       startInBackground: (map['startInBackground'] as bool?) ?? true,
       completionNotificationsEnabled: (map['completionNotificationsEnabled'] as bool?) ?? true,

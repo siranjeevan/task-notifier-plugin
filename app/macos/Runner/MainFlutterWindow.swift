@@ -6,7 +6,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
 
   override func awakeFromNib() {
     let prefs = PreferencesStore.shared.load()
-    self.suppressAutomaticPresentation = prefs.startInBackground && prefs.showMenuBarIcon
+    self.suppressAutomaticPresentation = prefs.startInBackground
     self.isRestorable = false
 
     let flutterViewController = FlutterViewController()
@@ -58,13 +58,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     let prefs = PreferencesStore.shared.load()
     if prefs.backgroundMonitoringEnabled {
-      // Keep menu bar monitoring running silently when the window is closed.
-      if prefs.showMenuBarIcon {
-        self.suppressAutomaticPresentation = true
-        NSApp.setActivationPolicy(.accessory)
-      }
+      // Keep background monitoring running silently when the window is closed.
+      self.suppressAutomaticPresentation = true
+      NSApp.setActivationPolicy(.accessory)
       self.orderOut(nil)
-      DiagnosticLogger.shared.log(.info, source: "window", message: "Window hidden to menu bar; background monitoring remains active")
+      DiagnosticLogger.shared.log(.info, source: "window", message: "Window hidden; background monitoring remains active")
       return false
     }
     return true

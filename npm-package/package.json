@@ -1,6 +1,6 @@
 {
   "name": "antigravity-task-notifier",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "One-command macOS installer for Antigravity Task Notifier and its Antigravity IDE/CLI plugin",
   "type": "module",
   "bin": {

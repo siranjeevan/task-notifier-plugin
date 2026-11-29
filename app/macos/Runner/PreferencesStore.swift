@@ -53,7 +53,7 @@ final class PreferencesStore {
     defaults.register(defaults: [
       Keys.monitoringEnabled: true,
       Keys.startMonitoringAutomatically: true,
-      Keys.showMenuBarIcon: true,
+      Keys.showMenuBarIcon: false,
       Keys.backgroundMonitoringEnabled: true,
       Keys.startInBackground: true,
       Keys.completionNotificationsEnabled: true,

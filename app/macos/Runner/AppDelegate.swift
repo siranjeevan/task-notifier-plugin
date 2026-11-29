@@ -13,7 +13,7 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
   override func applicationWillFinishLaunching(_ notification: Notification) {
     launchedAt = Date()
     let prefs = PreferencesStore.shared.load()
-    if prefs.startInBackground && prefs.showMenuBarIcon {
+    if prefs.startInBackground {
       (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
       NSApp.setActivationPolicy(.accessory)
     }
@@ -72,7 +72,7 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     NotificationEngine.shared.refreshAuthorizationStatus()
     purgeLegacyHistoryFiles()
 
-    if initialPrefs.startInBackground && initialPrefs.showMenuBarIcon {
+    if initialPrefs.startInBackground {
       (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
       mainFlutterWindow?.orderOut(nil)
       NSApp.setActivationPolicy(.accessory)
@@ -106,14 +106,14 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
     }
 
     let prefs = PreferencesStore.shared.load()
-    if prefs.backgroundMonitoringEnabled && prefs.showMenuBarIcon {
+    if prefs.backgroundMonitoringEnabled {
       (mainFlutterWindow as? MainFlutterWindow)?.suppressAutomaticPresentation = true
       mainFlutterWindow?.orderOut(nil)
       NSApp.setActivationPolicy(.accessory)
       DiagnosticLogger.shared.log(
         .info,
         source: "app",
-        message: "Cmd+Q intercepted; hiding window to background menu bar"
+        message: "Cmd+Q intercepted; hiding window to background"
       )
       return .terminateCancel
     }
