@@ -104,7 +104,8 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
   }
 
   func requestAuthorization(completion: ((Bool, String?) -> Void)? = nil) {
-    DispatchQueue.main.async {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
       NSApp.activate(ignoringOtherApps: true)
       self.center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
         DispatchQueue.main.async {
@@ -268,9 +269,9 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     let prefs = PreferencesStore.shared.load()
     let isAction = kind == "action_required"
     let title = isAction ? "Action Required" : "Task Completed"
-    let subtitle = isAction ? "Antigravity • Waiting for your input" : "Antigravity • Test Alert"
+    let subtitle = ""
     let body = isAction
-      ? "Preview: This is how input-required notifications appear."
+      ? "Your agent is waiting for your input to continue."
       : "Agent finished cleanly at \(timeFormatter.string(from: Date()))."
     let soundName = isAction ? prefs.actionRequiredSound : prefs.completionSound
 
@@ -404,8 +405,6 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     prefs: NotifierPreferences
   ) -> (title: String, subtitle: String, body: String) {
     let localTime = timeFormatter.string(from: event.timestampDate)
-    let durationLabel = formatDuration(event.durationMs)
-    let subtitle = durationLabel != nil ? "\(event.workspaceName) • \(durationLabel!)" : event.workspaceName
     let preview = prefs.notificationPreviewEnabled ? event.taskPreview : nil
 
     switch event.eventType {
@@ -415,40 +414,38 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)” • \(localTime)"
       } else {
-        body = "Agent finished in \(event.workspaceName) at \(localTime)."
+        body = "Your agent has finished the current task at \(localTime)."
       }
-      return (title, subtitle, body)
+      return (title, "", body)
 
     case "task.failed":
       let title = "Task Stopped"
       let reason = event.terminationReason ?? event.subtype
-      let body = "Stopped (\(reason)) in \(event.workspaceName) at \(localTime)."
-      return (title, subtitle, body)
+      let body = "Stopped (\(reason)) at \(localTime)."
+      return (title, "", body)
 
     case "agent.input_required":
       let title = "Action Required"
-      let sub = "\(event.workspaceName) • Waiting for input"
       let body: String
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)”"
       } else {
         body = "Your agent is waiting for your input to continue."
       }
-      return (title, sub, body)
+      return (title, "", body)
 
     case "agent.approval_required":
       let title = "Approval Required"
-      let sub = "\(event.workspaceName) • Permission needed"
       let body: String
       if let preview = preview, !preview.isEmpty {
         body = "“\(preview)”"
       } else {
         body = "Your agent is waiting for your approval."
       }
-      return (title, sub, body)
+      return (title, "", body)
 
     default:
-      return ("Antigravity Task Notifier", event.workspaceName, "Lifecycle update at \(localTime).")
+      return ("Antigravity Task Notifier", "", "Lifecycle update at \(localTime).")
     }
   }
 
