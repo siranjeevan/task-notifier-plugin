@@ -49,7 +49,7 @@ class AppDelegate: FlutterAppDelegate, FlutterStreamHandler {
 
     MenuBarController.shared.setVisible(initialPrefs.showMenuBarIcon)
     IPCServer.shared.start()
-    NotificationEngine.shared.refreshAuthorizationStatus()
+    NotificationEngine.shared.requestAuthorizationIfNeededOnLaunch()
 
     DiagnosticLogger.shared.log(.info, source: "app", message: "Antigravity Task Notifier started")
   }

@@ -89,6 +89,20 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
+  func requestAuthorizationIfNeededOnLaunch() {
+    if ProcessInfo.processInfo.environment["ANTIGRAVITY_NOTIFIER_SKIP_AUTH_PROMPT"] == "1" {
+      refreshAuthorizationStatus()
+      return
+    }
+    center.getNotificationSettings { [weak self] settings in
+      if settings.authorizationStatus == .notDetermined {
+        self?.requestAuthorization()
+      } else {
+        self?.refreshAuthorizationStatus()
+      }
+    }
+  }
+
   func requestAuthorization(completion: ((Bool, String?) -> Void)? = nil) {
     center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
       DispatchQueue.main.async {
@@ -343,6 +357,15 @@ final class NotificationEngine: NSObject, UNUserNotificationCenterDelegate {
       }
 
       if settings.authorizationStatus == .notDetermined {
+        if ProcessInfo.processInfo.environment["ANTIGRAVITY_NOTIFIER_SKIP_AUTH_PROMPT"] == "1" {
+          let msg = "macOS notification authorization skipped in headless test mode."
+          if isHistoryBacked {
+            SQLiteStore.shared.updateDeliveryStatus(eventId: identifier, status: "permission_denied", error: msg)
+          }
+          self.notifyStateChangedAsync()
+          completion?(false, msg)
+          return
+        }
         self.center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
           DispatchQueue.main.async {
             self.refreshAuthorizationStatus()

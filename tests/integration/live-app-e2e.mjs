@@ -84,6 +84,7 @@ const appProc = spawn(executablePath, [], {
   env: {
     ...process.env,
     HOME: testHome,
+    ANTIGRAVITY_NOTIFIER_SKIP_AUTH_PROMPT: '1',
   },
   stdio: 'ignore',
 });
