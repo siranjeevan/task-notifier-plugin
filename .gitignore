@@ -1,0 +1,6 @@
+.DS_Store
+antigravity-plugin/node_modules/
+app/build/
+app/.dart_tool/
+app/macos/Flutter/ephemeral/
+app/macos/Pods/

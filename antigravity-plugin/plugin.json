@@ -5,9 +5,17 @@
   "version": "1.0.0",
   "description": "Sends authenticated local lifecycle events to the Antigravity Task Notifier macOS desktop app on task completion and supported input requests.",
   "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Check whether Task Notifier hooks are active",
+    "Summarize this project and notify me when finished",
+    "Ask me a confirmation question to test action-required alerts"
+  ],
   "author": {
-    "name": "Antigravity Task Notifier Contributors"
+    "name": "Siranjeevan",
+    "url": "https://github.com/siranjeevan"
   },
+  "homepage": "https://github.com/siranjeevan/notify",
+  "repository": "https://github.com/siranjeevan/task-notifier-plugin",
   "license": "MIT",
   "keywords": [
     "notifications",
