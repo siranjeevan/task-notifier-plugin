@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 
-const { classifyHookEvent, detectIdeSurface, extractWorkspaceName, sanitizePreview } = await import(
+const { analyzeTranscriptTurn, classifyHookEvent, detectIdeSurface, extractWorkspaceName, sanitizePreview } = await import(
   path.join(repoRoot, 'antigravity-plugin', 'scripts', 'detector.js')
 );
 const { canonicalSigningString, checkAndRecordDedup, signEvent } = await import(
@@ -184,4 +184,104 @@ test('checkAndRecordDedup suppresses repeated eventId within TTL', () => {
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test('Stop suppresses premature completion while fullyIdle is false or background tasks remain active', () => {
+  const basePayload = {
+    conversationId: 'conv-bg-1',
+    terminationReason: 'NO_TOOL_CALL',
+    lastUserInput: 'Fix design and run lint build',
+    executionNum: 1,
+  };
+
+  const notIdle = classifyHookEvent('Stop', { ...basePayload, fullyIdle: false });
+  assert.equal(notIdle.action, 'ignore');
+  assert.equal(notIdle.reason, 'background_tasks_active');
+
+  const pendingTurn = analyzeTranscriptTurn(
+    [
+      JSON.stringify({ step_index: 441, type: 'USER_INPUT', content: 'Fix design' }),
+      JSON.stringify({
+        step_index: 445,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm run lint && npm run build' } }],
+      }),
+      JSON.stringify({
+        step_index: 447,
+        type: 'GENERIC',
+        content: 'Tool is running as a background task with task id: conv-bg-1/task-447',
+      }),
+      JSON.stringify({ step_index: 448, type: 'PLANNER_RESPONSE', content: 'Waiting for build...' }),
+    ].join('\n')
+  );
+  assert.equal(pendingTurn.lastUserInputStep, 441);
+  assert.equal(pendingTurn.hasPendingBackgroundTasks, true);
+
+  const premature = classifyHookEvent('Stop', { ...basePayload, fullyIdle: true }, pendingTurn);
+  assert.equal(premature.action, 'ignore');
+  assert.equal(premature.reason, 'background_tasks_active');
+
+  const completedTurn = analyzeTranscriptTurn(
+    [
+      JSON.stringify({ step_index: 441, type: 'USER_INPUT', content: 'Fix design' }),
+      JSON.stringify({
+        step_index: 445,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm run lint && npm run build' } }],
+      }),
+      JSON.stringify({
+        step_index: 447,
+        type: 'GENERIC',
+        content: 'Tool is running as a background task with task id: conv-bg-1/task-447',
+      }),
+      JSON.stringify({
+        step_index: 449,
+        type: 'SYSTEM_MESSAGE',
+        content: 'Task id "conv-bg-1/task-447" finished with result: exit 0',
+      }),
+      JSON.stringify({ step_index: 450, type: 'PLANNER_RESPONSE', content: 'Build passed.' }),
+    ].join('\n')
+  );
+  assert.equal(completedTurn.lastUserInputStep, 441);
+  assert.equal(completedTurn.hasPendingBackgroundTasks, false);
+
+  const finalStop = classifyHookEvent('Stop', { ...basePayload, fullyIdle: true }, completedTurn);
+  assert.equal(finalStop.action, 'emit');
+  assert.equal(finalStop.event.eventType, 'task.completed');
+
+  // A repeated Stop for the same USER_INPUT step produces the same eventId (deduped),
+  // whereas a new USER_INPUT step with identical prompt text emits a fresh eventId.
+  const duplicateStopSameTurn = classifyHookEvent(
+    'Stop',
+    { ...basePayload, fullyIdle: true, executionNum: 2 },
+    { lastUserInputStep: 441, hasPendingBackgroundTasks: false }
+  );
+  assert.equal(duplicateStopSameTurn.action, 'emit');
+  assert.equal(duplicateStopSameTurn.event.eventId, finalStop.event.eventId);
+
+  const nextUserTurn = classifyHookEvent(
+    'Stop',
+    { ...basePayload, fullyIdle: true, executionNum: 1 },
+    { lastUserInputStep: 451, hasPendingBackgroundTasks: false }
+  );
+  assert.equal(nextUserTurn.action, 'emit');
+  assert.notEqual(nextUserTurn.event.eventId, finalStop.event.eventId);
+
+  // Explicit IsDaemon background servers should not block task completion alerts.
+  const daemonTurn = analyzeTranscriptTurn(
+    [
+      JSON.stringify({ step_index: 500, type: 'USER_INPUT', content: 'Start server' }),
+      JSON.stringify({
+        step_index: 501,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm run dev', IsDaemon: true } }],
+      }),
+      JSON.stringify({
+        step_index: 502,
+        type: 'GENERIC',
+        content: 'Tool is running as a background task with task id: conv-bg-1/task-502',
+      }),
+    ].join('\n')
+  );
+  assert.equal(daemonTurn.hasPendingBackgroundTasks, false);
 });

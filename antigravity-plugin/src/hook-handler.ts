@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { classifyHookEvent } from './detector.js';
+import { analyzeTranscriptTurn, classifyHookEvent } from './detector.js';
 import {
   appendDiagnosticLog,
   checkAndRecordDedup,
@@ -42,6 +42,44 @@ async function readStdinUtf8(): Promise<string> {
     process.stdin.on('end', () => resolve(data));
     process.stdin.on('error', () => resolve(data));
   });
+}
+
+function readTranscriptMetadata(transcriptPath: string): {
+  transcriptSize?: number;
+  lastUserInputStep?: number;
+  hasPendingBackgroundTasks: boolean;
+} {
+  let fd: number | null = null;
+  try {
+    const stat = fs.statSync(transcriptPath);
+    const transcriptSize = stat.size;
+    const maxTailBytes = 65536;
+    const readSize = Math.min(transcriptSize, maxTailBytes);
+    const startOffset = Math.max(0, transcriptSize - readSize);
+    let tailText = '';
+    if (readSize > 0) {
+      fd = fs.openSync(transcriptPath, 'r');
+      const buffer = Buffer.alloc(readSize);
+      fs.readSync(fd, buffer, 0, readSize, startOffset);
+      tailText = buffer.toString('utf8');
+    }
+    const analysis = analyzeTranscriptTurn(tailText);
+    return {
+      transcriptSize,
+      lastUserInputStep: analysis.lastUserInputStep,
+      hasPendingBackgroundTasks: analysis.hasPendingBackgroundTasks,
+    };
+  } catch {
+    return { hasPendingBackgroundTasks: false };
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close errors.
+      }
+    }
+  }
 }
 
 async function main(): Promise<void> {
@@ -94,21 +132,33 @@ async function main(): Promise<void> {
       inferredEvent === 'Stop' && convId ? getSessionDurationMs(convId, paths.sessionTimesPath) : undefined;
 
     let transcriptSize: number | undefined;
+    let lastUserInputStep: number | undefined;
+    let hasPendingBackgroundTasks = false;
     if (
       inferredEvent === 'Stop' &&
       typeof parsed === 'object' &&
       parsed !== null &&
       typeof (parsed as Record<string, unknown>).transcriptPath === 'string'
     ) {
-      try {
-        transcriptSize = fs.statSync((parsed as Record<string, unknown>).transcriptPath as string).size;
-      } catch {
-        transcriptSize = undefined;
-      }
+      const meta = readTranscriptMetadata((parsed as Record<string, unknown>).transcriptPath as string);
+      transcriptSize = meta.transcriptSize;
+      lastUserInputStep = meta.lastUserInputStep;
+      hasPendingBackgroundTasks = meta.hasPendingBackgroundTasks;
     }
 
-    const detection = classifyHookEvent(inferredEvent, parsed, { durationMs, transcriptSize });
+    const detection = classifyHookEvent(inferredEvent, parsed, {
+      durationMs,
+      transcriptSize,
+      lastUserInputStep,
+      hasPendingBackgroundTasks,
+    });
     if (detection.action === 'ignore') {
+      if (detection.reason === 'background_tasks_active') {
+        appendDiagnosticLog(paths.logPath, 'info', 'Suppressed intermediate Stop while background task active', {
+          reason: detection.reason,
+          hasPendingBackgroundTasks,
+        });
+      }
       process.stdout.write(`${JSON.stringify(hookSuccessResponse(inferredEvent))}\n`);
       return;
     }

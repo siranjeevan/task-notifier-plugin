@@ -91,6 +91,93 @@ function extractPermissionPreview(args) {
     const combined = [action, reason].filter(Boolean).join(': ');
     return combined.length > 0 ? sanitizePreview(combined, 80) : undefined;
 }
+export function analyzeTranscriptTurn(tailText) {
+    if (!tailText || tailText.trim().length === 0) {
+        return { hasPendingBackgroundTasks: false };
+    }
+    let lastUserInputStep;
+    const pendingTasks = new Set();
+    let ignoreNextDaemonTask = false;
+    for (const rawLine of tailText.split('\n')) {
+        const trimmed = rawLine.trim();
+        if (!trimmed.startsWith('{')) {
+            continue;
+        }
+        let entry;
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (!isPlainObject(parsed)) {
+                continue;
+            }
+            entry = parsed;
+        }
+        catch {
+            continue;
+        }
+        const stepType = typeof entry.type === 'string' ? entry.type : '';
+        const stepIndex = typeof entry.step_index === 'number' && Number.isFinite(entry.step_index)
+            ? Math.floor(entry.step_index)
+            : undefined;
+        if (stepType === 'USER_INPUT') {
+            pendingTasks.clear();
+            ignoreNextDaemonTask = false;
+            if (stepIndex !== undefined) {
+                lastUserInputStep = stepIndex;
+            }
+            continue;
+        }
+        if (stepType === 'PLANNER_RESPONSE' && Array.isArray(entry.tool_calls)) {
+            let sawRunCommand = false;
+            let sawNonDaemonAsync = false;
+            for (const tc of entry.tool_calls) {
+                if (!isPlainObject(tc) || typeof tc.name !== 'string')
+                    continue;
+                if (tc.name === 'run_command') {
+                    sawRunCommand = true;
+                    const args = isPlainObject(tc.args) ? tc.args : undefined;
+                    const isDaemon = args?.IsDaemon === true || args?.IsDaemon === 'true';
+                    if (!isDaemon) {
+                        sawNonDaemonAsync = true;
+                    }
+                }
+                else if (tc.name === 'invoke_subagent') {
+                    sawNonDaemonAsync = true;
+                }
+            }
+            ignoreNextDaemonTask = sawRunCommand && !sawNonDaemonAsync;
+            continue;
+        }
+        if (stepType === 'GENERIC' && typeof entry.content === 'string') {
+            const bgRegex = /Tool is running as a background task with task id:\s*([^\s\n]+)/g;
+            let match;
+            while ((match = bgRegex.exec(entry.content)) !== null) {
+                if (!ignoreNextDaemonTask && match[1]) {
+                    pendingTasks.add(match[1].trim());
+                }
+            }
+            continue;
+        }
+        if (stepType === 'SYSTEM_MESSAGE' && typeof entry.content === 'string') {
+            const finishedRegex = /Task id "([^"]+)" finished/g;
+            let match;
+            while ((match = finishedRegex.exec(entry.content)) !== null) {
+                if (match[1]) {
+                    pendingTasks.delete(match[1].trim());
+                }
+            }
+            const senderRegex = /\bsender=([^\s\n]+)/g;
+            while ((match = senderRegex.exec(entry.content)) !== null) {
+                if (match[1]) {
+                    pendingTasks.delete(match[1].trim());
+                }
+            }
+        }
+    }
+    return {
+        ...(lastUserInputStep !== undefined ? { lastUserInputStep } : {}),
+        hasPendingBackgroundTasks: pendingTasks.size > 0,
+    };
+}
 export function classifyHookEvent(hookEventName, rawPayload, options) {
     if (!isPlainObject(rawPayload)) {
         return { action: 'ignore', reason: 'malformed_payload_not_object' };
@@ -224,16 +311,22 @@ export function classifyHookEvent(hookEventName, rawPayload, options) {
     const executionNum = typeof stop.executionNum === 'number' && Number.isFinite(stop.executionNum) ? stop.executionNum : 0;
     const hasErrorText = typeof stop.error === 'string' && stop.error.trim().length > 0;
     const isFailure = FAILURE_TERMINATION_REASONS.has(terminationReason) || hasErrorText;
+    if (!isFailure && (stop.fullyIdle === false || options?.hasPendingBackgroundTasks === true)) {
+        return { action: 'ignore', reason: 'background_tasks_active' };
+    }
     const taskPreview = sanitizePreview(payload.lastUserInput, 80);
     const inputHash = computeEventId(typeof payload.lastUserInput === 'string' ? payload.lastUserInput : '').slice(0, 16);
     const transcriptSize = typeof options?.transcriptSize === 'number' && Number.isFinite(options.transcriptSize)
         ? Math.max(0, Math.floor(options.transcriptSize))
         : 0;
+    const turnKey = typeof options?.lastUserInputStep === 'number' && Number.isFinite(options.lastUserInputStep)
+        ? `turn:${Math.floor(options.lastUserInputStep)}:${terminationReason}`
+        : `${executionNum}:${terminationReason}:${inputHash}:${transcriptSize}`;
     return {
         action: 'emit',
         event: {
             schemaVersion: '1.0',
-            eventId: computeEventId(`stop:${conversationId}:${executionNum}:${terminationReason}:${inputHash}:${transcriptSize}`),
+            eventId: computeEventId(`stop:${conversationId}:${turnKey}`),
             eventType: isFailure ? 'task.failed' : 'task.completed',
             subtype: isFailure
                 ? terminationReason.toLowerCase()

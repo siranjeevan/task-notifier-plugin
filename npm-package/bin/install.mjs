@@ -18,12 +18,12 @@ import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Antigravity Task Notifier.app';
 export const PROCESS_NAME = 'antigravity_task_notifier';
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 export const PLUGIN_REPO_URL = 'https://github.com/siranjeevan/task-notifier-plugin';
 export const RELEASE_ZIP_URL =
-  'https://github.com/siranjeevan/task-notifier-plugin/releases/download/v1.0.1/Antigravity-Task-Notifier-v1.0.1-macOS.zip';
+  'https://github.com/siranjeevan/task-notifier-plugin/releases/download/v1.0.2/Antigravity-Task-Notifier-v1.0.2-macOS.zip';
 export const RELEASE_ZIP_SHA256 =
-  'f78ac88feb2963b94dad6e12892116f22cdc4b882364afad8728b0e65f244dd3';
+  'a2f0c65acd5aee91f9b39dcda5fb47cbfa38da177008d8bed3113d1237af5f6c';
 
 const LSREGISTER_PATH =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
