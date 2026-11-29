@@ -8,7 +8,7 @@
 PRODUCT_NAME = antigravity_task_notifier
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.notifier.antigravityTaskNotifier
+PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.notifier.desktop
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.antigravity.notifier. All rights reserved.
