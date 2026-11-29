@@ -1,0 +1,32 @@
+{
+  "name": "antigravity-task-notifier",
+  "version": "1.0.0",
+  "description": "One-command macOS installer for Antigravity Task Notifier and its Antigravity IDE/CLI plugin",
+  "type": "module",
+  "bin": {
+    "antigravity-task-notifier": "./bin/install.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/siranjeevan/task-notifier-plugin.git"
+  },
+  "homepage": "https://github.com/siranjeevan/task-notifier-plugin#readme",
+  "keywords": [
+    "antigravity",
+    "macos",
+    "menubar",
+    "notifications",
+    "task-notifier"
+  ],
+  "license": "MIT"
+}
