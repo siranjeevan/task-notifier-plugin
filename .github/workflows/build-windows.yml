@@ -48,6 +48,10 @@ jobs:
         shell: pwsh
         run: |
           $releaseDir = "app/build/windows/x64/runner/Release"
+          foreach ($dll in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
+            $src = "C:\Windows\System32\$dll"
+            if (Test-Path $src) { Copy-Item $src -Destination $releaseDir -Force }
+          }
           $zipName = "Antigravity-Task-Notifier-${{ github.event.inputs.tag || github.ref_name }}-Windows.zip"
           Compress-Archive -Path "$releaseDir/*" -DestinationPath $zipName -Force
           Get-FileHash $zipName -Algorithm SHA256
