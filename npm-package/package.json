@@ -1,7 +1,7 @@
 {
   "name": "antigravity-task-notifier",
-  "version": "1.0.4",
-  "description": "One-command macOS installer for Antigravity Task Notifier and its Antigravity IDE/CLI plugin",
+  "version": "1.1.0",
+  "description": "One-command macOS and Windows installer for Antigravity Task Notifier and its Antigravity IDE/CLI plugin",
   "type": "module",
   "bin": {
     "antigravity-task-notifier": "bin/install.mjs"
@@ -11,7 +11,8 @@
     "README.md"
   ],
   "os": [
-    "darwin"
+    "darwin",
+    "win32"
   ],
   "engines": {
     "node": ">=18.0.0"

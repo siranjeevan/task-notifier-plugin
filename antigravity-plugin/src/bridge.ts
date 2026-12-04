@@ -16,14 +16,25 @@ export interface RuntimePaths {
 }
 
 export function getRuntimePaths(overrideRunDir?: string): RuntimePaths {
-  const appSupportDir = path.join(os.homedir(), 'Library', 'Application Support', 'AntigravityTaskNotifier');
+  const isWindows = process.platform === 'win32';
+  const appSupportDir = isWindows
+    ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'AntigravityTaskNotifier')
+    : path.join(os.homedir(), 'Library', 'Application Support', 'AntigravityTaskNotifier');
   const runDir =
     overrideRunDir ?? process.env.ANTIGRAVITY_NOTIFIER_RUN_DIR ?? path.join(os.homedir(), '.agynotify');
   const stateDir = process.env.PLUGIN_DATA || path.join(appSupportDir, 'plugin-state');
-  const logDir = path.join(os.homedir(), 'Library', 'Logs', 'AntigravityTaskNotifier');
+  const logDir = isWindows
+    ? path.join(appSupportDir, 'Logs')
+    : path.join(os.homedir(), 'Library', 'Logs', 'AntigravityTaskNotifier');
+  const defaultRunDir = path.join(os.homedir(), '.agynotify');
+  const pipeSuffix =
+    runDir === defaultRunDir
+      ? 'events'
+      : crypto.createHash('sha256').update(runDir).digest('hex').slice(0, 12);
+  const socketPath = isWindows ? `\\\\.\\pipe\\agynotify-${pipeSuffix}` : path.join(runDir, 'events.sock');
   return {
     runDir,
-    socketPath: path.join(runDir, 'events.sock'),
+    socketPath,
     tokenPath: path.join(runDir, 'ipc.token'),
     stateDir,
     dedupCachePath: path.join(stateDir, 'dedup-cache.json'),

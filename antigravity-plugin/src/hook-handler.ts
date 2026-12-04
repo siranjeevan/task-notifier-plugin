@@ -187,7 +187,7 @@ async function main(): Promise<void> {
       return;
     }
 
-    if (!fs.existsSync(paths.socketPath)) {
+    if (process.platform !== 'win32' && !fs.existsSync(paths.socketPath)) {
       appendDiagnosticLog(paths.logPath, 'info', 'IPC socket unavailable; desktop app not running', {
         eventType: detection.event.eventType,
       });

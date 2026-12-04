@@ -4,7 +4,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "./scripts/run-hook.sh --event SessionStart",
+        "command": "\"./scripts/run-hook.cmd\" --event SessionStart",
         "timeout": 5
       }
     ],
@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./scripts/run-hook.sh --event PreToolUse",
+            "command": "\"./scripts/run-hook.cmd\" --event PreToolUse",
             "timeout": 5
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./scripts/run-hook.sh --event PostToolUse",
+            "command": "\"./scripts/run-hook.cmd\" --event PostToolUse",
             "timeout": 5
           }
         ]
@@ -35,7 +35,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "./scripts/run-hook.sh --event Stop",
+        "command": "\"./scripts/run-hook.cmd\" --event Stop",
         "timeout": 5
       }
     ]

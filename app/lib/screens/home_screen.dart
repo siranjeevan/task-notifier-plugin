@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/notifier_models.dart';
 import '../providers/notifier_provider.dart';
@@ -18,6 +19,7 @@ class HomeScreen extends StatelessWidget {
     final prefs = snap.preferences;
     final conn = snap.connection;
     final login = snap.launchAtLogin;
+    final isWindows = defaultTargetPlatform == TargetPlatform.windows;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
@@ -176,31 +178,39 @@ class HomeScreen extends StatelessWidget {
                   const Divider(height: 22, color: AppColors.borderSubtle),
                   _ToggleRow(
                     title: 'Launch at login',
-                    subtitle: login.requiresApproval
-                        ? 'Approve in macOS System Settings > General > Login Items.'
-                        : 'Start automatically when you log in to macOS.',
+                    subtitle: isWindows
+                        ? 'Start automatically when you sign in to Windows.'
+                        : login.requiresApproval
+                            ? 'Approve in macOS System Settings > General > Login Items.'
+                            : 'Start automatically when you log in to macOS.',
                     value: login.enabled,
                     onChanged: login.supported ? controller.setLaunchAtLogin : null,
                   ),
                   _ToggleRow(
-                    title: 'Start silently in menu bar',
-                    subtitle: 'Stay hidden in the menu bar at launch/login; open via menu bar icon when needed.',
+                    title: isWindows ? 'Start silently in background' : 'Start silently in menu bar',
+                    subtitle: isWindows
+                        ? 'Stay hidden at launch/login; open from Start Menu or system tray when needed.'
+                        : 'Stay hidden in the menu bar at launch/login; open via menu bar icon when needed.',
                     value: prefs.startInBackground,
                     onChanged: (v) => controller.updatePreferences(
                       prefs.copyWith(startInBackground: v),
                     ),
                   ),
                   _ToggleRow(
-                    title: 'Run in menu bar when closed',
-                    subtitle: 'Keep listening in the background after closing this window or pressing Cmd+Q.',
+                    title: isWindows ? 'Run in background when closed' : 'Run in menu bar when closed',
+                    subtitle: isWindows
+                        ? 'Keep listening in the background after closing this window.'
+                        : 'Keep listening in the background after closing this window or pressing Cmd+Q.',
                     value: prefs.backgroundMonitoringEnabled,
                     onChanged: (v) => controller.updatePreferences(
                       prefs.copyWith(backgroundMonitoringEnabled: v),
                     ),
                   ),
                   _ToggleRow(
-                    title: 'Show menu bar icon',
-                    subtitle: 'Quick pause, resume, and test access from the macOS menu bar.',
+                    title: isWindows ? 'Show system tray icon' : 'Show menu bar icon',
+                    subtitle: isWindows
+                        ? 'Quick pause, resume, and test access from the Windows system tray.'
+                        : 'Quick pause, resume, and test access from the macOS menu bar.',
                     value: prefs.showMenuBarIcon,
                     onChanged: (v) => controller.updatePreferences(
                       prefs.copyWith(showMenuBarIcon: v),
@@ -251,7 +261,9 @@ class HomeScreen extends StatelessWidget {
                   Text('Notification Sounds', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 3),
                   Text(
-                    'Click any sound chip to hear it immediately, or pick your own .aiff / .wav / .caf file.',
+                    isWindows
+                        ? 'Click any sound chip to hear it immediately, or pick your own .wav file.'
+                        : 'Click any sound chip to hear it immediately, or pick your own .aiff / .wav / .caf file.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 14),

@@ -1,0 +1,59 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.1.0)'
+        required: true
+        default: 'v1.1.0'
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          architecture: 'x64'
+
+      - name: Build Antigravity Plugin
+        run: |
+          cd antigravity-plugin
+          npm ci || npm install
+          npm run build
+
+      - name: Run Flutter Analyze & Tests
+        run: |
+          cd app
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Windows Release
+        run: |
+          cd app
+          flutter build windows --release
+
+      - name: Package Windows Zip
+        shell: pwsh
+        run: |
+          $releaseDir = "app/build/windows/x64/runner/Release"
+          $zipName = "Antigravity-Task-Notifier-${{ github.event.inputs.tag || github.ref_name }}-Windows.zip"
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath $zipName -Force
+          Get-FileHash $zipName -Algorithm SHA256
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: Antigravity-Task-Notifier-*-Windows.zip

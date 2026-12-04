@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { resolve } from 'node:path';
-import { parseArgs, RELEASE_ZIP_SHA256, RELEASE_ZIP_URL, VERSION } from '../../npm-package/bin/install.mjs';
+import {
+  defaultInstallDir,
+  parseArgs,
+  RELEASE_ZIP_SHA256,
+  RELEASE_ZIP_URL,
+  VERSION,
+  WINDOWS_ZIP_URL,
+} from '../../npm-package/bin/install.mjs';
 
 const CLI_PATH = resolve(import.meta.dirname, '../../npm-package/bin/install.mjs');
 
@@ -40,5 +47,7 @@ test('CLI prints version and help cleanly', () => {
   });
   assert.match(helpOut, /npx antigravity-task-notifier/);
   assert.match(RELEASE_ZIP_URL, /^https:\/\/github\.com\/siranjeevan\/task-notifier-plugin\/releases\/download\//);
+  assert.match(WINDOWS_ZIP_URL, /^https:\/\/github\.com\/siranjeevan\/task-notifier-plugin\/releases\/download\//);
   assert.match(RELEASE_ZIP_SHA256, /^[a-f0-9]{64}$/);
+  assert.match(defaultInstallDir('win32'), /AntigravityTaskNotifier$/);
 });
