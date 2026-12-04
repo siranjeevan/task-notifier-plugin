@@ -1,7 +1,7 @@
 #include "ipc_server.h"
 
-#include <bcrypt.h>
 #include <windows.h>
+#include <bcrypt.h>
 #include <tlhelp32.h>
 
 #include <cctype>

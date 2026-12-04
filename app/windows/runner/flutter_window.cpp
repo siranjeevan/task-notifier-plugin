@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <windows.h>
 #include <commdlg.h>
 #include <flutter/event_stream_handler_functions.h>
 #include <flutter/standard_method_codec.h>
