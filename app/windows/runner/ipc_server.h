@@ -1,6 +1,8 @@
 #ifndef RUNNER_IPC_SERVER_H_
 #define RUNNER_IPC_SERVER_H_
 
+#include <windows.h>
+
 #include <flutter/encodable_value.h>
 
 #include <atomic>
