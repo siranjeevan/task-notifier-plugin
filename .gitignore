@@ -4,3 +4,8 @@ app/build/
 app/.dart_tool/
 app/macos/Flutter/ephemeral/
 app/macos/Pods/
+bin/
+obj/
+installer/output/
+installer/publish-*/
+Antigravity-Task-Notifier-*-Windows.zip

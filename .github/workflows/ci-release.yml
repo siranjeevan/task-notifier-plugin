@@ -1,0 +1,111 @@
+name: Windows CI & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v1.1.0)'
+        required: false
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          architecture: 'x64'
+
+      - name: Resolve Version
+        id: meta
+        shell: pwsh
+        run: |
+          $rawTag = "${{ github.event.inputs.tag }}"
+          if (-not $rawTag -and "${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $rawTag = "${{ github.ref_name }}"
+          }
+          if (-not $rawTag) {
+            $rawTag = "v1.1.0"
+          }
+          $version = $rawTag.TrimStart('v')
+          "tag=$rawTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build Antigravity Plugin
+        shell: pwsh
+        run: |
+          Push-Location antigravity-plugin
+          if (Test-Path "package-lock.json") { npm ci } else { npm install }
+          npm run build
+          Pop-Location
+
+      - name: Run Flutter Analyze & Tests
+        shell: pwsh
+        run: |
+          Push-Location app
+          flutter pub get
+          flutter analyze
+          flutter test
+          Pop-Location
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = @(
+            (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build Windows .exe Installer
+        shell: pwsh
+        run: |
+          ./installer/build-exe.ps1 -Version "${{ steps.meta.outputs.version }}" -Configuration Release
+
+      - name: Package Portable Windows Zip
+        shell: pwsh
+        run: |
+          $zipName = "Antigravity-Task-Notifier-${{ steps.meta.outputs.tag }}-Windows.zip"
+          Compress-Archive -Path "installer/publish-x64/*" -DestinationPath $zipName -Force
+          Get-FileHash $zipName -Algorithm SHA256
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-x64
+          path: |
+            installer/output/*.exe
+            installer/output/*.sha256
+            Antigravity-Task-Notifier-*-Windows.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            installer/output/*.exe
+            installer/output/*.sha256
+            Antigravity-Task-Notifier-*-Windows.zip

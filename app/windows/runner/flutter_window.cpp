@@ -84,6 +84,7 @@ bool FlutterWindow::OnCreate() {
   if (initial_prefs.start_monitoring_automatically) {
     PreferencesStore::Shared().SetMonitoringEnabled(true);
   }
+  LaunchAtLoginManager::Shared().EnsureDefaultStartup();
 
   HWND hwnd = GetHandle();
   TrayController::Shared().AttachWindow(hwnd);
@@ -355,6 +356,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message, WPARAM const wparam
         flutter_controller_->engine()->ReloadSystemFonts();
       }
       break;
+    case WM_SETTINGCHANGE:
+      if (lparam && wcscmp(reinterpret_cast<const wchar_t*>(lparam), L"ImmersiveColorSet") == 0) {
+        TrayController::Shared().RefreshThemeIcon();
+      }
+      break;
     case kWmTrayIcon:
       TrayController::Shared().HandleTrayMessage(lparam);
       return 0;
@@ -364,9 +370,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message, WPARAM const wparam
     case kWmPushState:
       PushStateUpdate();
       return 0;
-    case WM_COMMAND:
-      TrayController::Shared().HandleCommand(LOWORD(wparam));
-      break;
     case WM_CLOSE: {
       NotifierPreferences prefs = PreferencesStore::Shared().Load();
       if (!force_quit_ && prefs.background_monitoring_enabled) {

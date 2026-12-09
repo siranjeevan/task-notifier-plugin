@@ -9,7 +9,7 @@
 struct NotifierPreferences {
   bool monitoring_enabled = true;
   bool start_monitoring_automatically = true;
-  bool show_menu_bar_icon = false;
+  bool show_menu_bar_icon = true;
   bool background_monitoring_enabled = true;
   bool start_in_background = true;
   bool completion_notifications_enabled = true;

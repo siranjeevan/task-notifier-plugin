@@ -38,8 +38,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
   std::vector<std::string> command_line_arguments = GetCommandLineArguments();
-  bool background_flag = std::find(command_line_arguments.begin(), command_line_arguments.end(), "--background") !=
-                         command_line_arguments.end();
+  bool background_flag =
+      std::find(command_line_arguments.begin(), command_line_arguments.end(), "--background") !=
+          command_line_arguments.end() ||
+      std::find(command_line_arguments.begin(), command_line_arguments.end(), "--minimized") !=
+          command_line_arguments.end();
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   NotifierPreferences prefs = PreferencesStore::Shared().Load();
@@ -61,7 +64,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  TrayController::Shared().Cleanup();
   ::CoUninitialize();
   if (single_mutex) CloseHandle(single_mutex);
-  return EXIT_SUCCESS;
+  ExitProcess(EXIT_SUCCESS);
 }

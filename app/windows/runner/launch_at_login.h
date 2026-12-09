@@ -9,6 +9,7 @@ class LaunchAtLoginManager {
 
   flutter::EncodableMap Status();
   flutter::EncodableMap SetEnabled(bool enabled);
+  void EnsureDefaultStartup();
 
  private:
   LaunchAtLoginManager() = default;
